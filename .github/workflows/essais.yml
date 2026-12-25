@@ -21,7 +21,7 @@ jobs:
       - if: steps.garde.outputs.cache-hit != 'true'
         uses: actions/checkout@v6
         with:
-          ref: 85accb0
+          ref: 85accb05489cba2196e2188997132a54c120d5b1
           path: code
       - if: steps.garde.outputs.cache-hit != 'true'
         shell: bash

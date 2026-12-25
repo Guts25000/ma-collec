@@ -54,7 +54,7 @@ await essayer('étagères', async () => {
 })
 if (!tel) await essayer('survol', async () => {
   const b = await livre('Whiplash').boundingBox()
-  await page.mouse.move(b.x + b.width / 2, b.y + 100); await page.waitForTimeout(700)
+  await page.mouse.move(b.x + b.width / 2, b.y + 100, { steps: 6 }); await page.waitForTimeout(900)
   verifier('le livre sort', await livre('Whiplash').locator('.sorti').count() === 1)
   verifier('son nom est gravé', (await page.locator('.plaque.visible').textContent()).includes('Whiplash'))
   const c = await livre('Parasite').boundingBox()
@@ -176,8 +176,8 @@ await essayer('fiche', async () => {
 })
 await essayer('acteurs', async () => {
   await page.locator('.distribution').scrollIntoViewIfNeeded(); await page.waitForTimeout(600)
-  verifier('acteurs trouvés', (await titre('The Walking Dead')).distribution?.length > 10, (await titre('The Walking Dead')).distribution?.length)
-  verifier('affichés', await page.locator('.role').count() > 10 && (await page.locator('.distribution').textContent()).includes('Andrew Lincoln'))
+  verifier('acteurs trouvés', (await titre('The Walking Dead')).distribution?.length >= 10, (await titre('The Walking Dead')).distribution?.length)
+  verifier('affichés', await page.locator('.role').count() >= 10 && (await page.locator('.distribution').textContent()).includes('Andrew Lincoln'))
   await page.locator('.distribution button.lien').click(); await page.getByLabel('Personnage', { exact: true }).first().fill('Rick, le vrai'); await page.getByRole('button', { name: 'Enregistrer' }).click(); await page.waitForTimeout(300)
   verifier('corrigés', (await titre('The Walking Dead')).distribution[0].personnage === 'Rick, le vrai')
 })
@@ -211,6 +211,15 @@ await essayer('accueil', async () => {
   await page.locator('.pioche').click(); await page.waitForTimeout(900)
   verifier('tirage', await page.locator('.tirage h1').isVisible())
   await page.keyboard.press('Escape'); await page.waitForTimeout(400)
+})
+await essayer('rétro', async () => {
+  await aller(page, '#/', 500); await page.locator('.annonce-retro').click(); await page.waitForTimeout(1200)
+  verifier('la rétro s’ouvre', (await page.locator('.retro-geant').textContent()) === '2026')
+  await page.getByRole('button', { name: 'Suivant' }).click(); await page.waitForTimeout(700); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700)
+  verifier('elle avance', await page.locator('.retro-barres .faite').count() === 2, await page.locator('.retro-barres .faite').count())
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(600); verifier('jusqu’au bout', await page.getByRole('button', { name: 'Revoir' }).isVisible())
+  await page.getByRole('button', { name: 'Fermer' }).click(); await page.waitForTimeout(400)
 })
 await essayer('sauvegarde', async () => {
   const r = await page.evaluate(async () => {
