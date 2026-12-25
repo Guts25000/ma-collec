@@ -44,6 +44,14 @@ jobs:
       - run: npm init -y > $null; npm i playwright
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - shell: powershell
+        run: |
+          foreach ($r in 'HKLM','HKCU') {
+            $c = "$($r):\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item -Path $c -Force | Out-Null
+            foreach ($n in '*','ma-collec.exe') { New-ItemProperty -Path $c -Name $n -Value '--remote-debugging-port=9222' -PropertyType String -Force | Out-Null }
+          }
+          try { Set-DisplayResolution -Width 1600 -Height 1000 -Force } catch { try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "taille de l'ecran inchangee" } }
       - run: node windows.mjs v1
         timeout-minutes: 12
       - if: always()
