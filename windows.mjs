@@ -83,9 +83,15 @@ try {
   // un classique coché d'un clic
   await aller('#/ajouter', 1500); await a.js("const c = document.querySelector('#ajouter-recherche'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(c, ''); c.dispatchEvent(new Event('input', { bubbles: true }))"); await pause(1500)
   const avant = await a.js(titres); await a.js("document.querySelector('.idee-choix button').click()"); await pause(1500); ok('un classique coché', await a.js(titres) === avant + 1, String(await a.js(titres)))
+  // la 3.0 : catalogue, booster, image de carte
+  for (const t of ['film', 'jeu', 'anime']) { await aller(`#/catalogue/${t}`, 3500); await a.photo(`photos/13-cat-${t}.png`); ok(`catalogue ${t}`, await a.js("return document.querySelectorAll('.case').length") > 8, await a.js("return document.querySelector('.page-titre p').textContent")) }
+  await aller('#/boosters', 2500); await a.photo('photos/14-boosters.png'); await a.page.locator('.presentoir-paquet').first().click(); await pause(1500); await a.photo('photos/14-paquet.png'); await a.page.locator('.a-dechirer').click(); await a.page.locator('.a-retourner').waitFor(); await pause(800); await a.page.locator('.a-retourner').click({ force: true }); await pause(1500); await a.photo('photos/14-carte.png')
+  await a.page.getByRole('button', { name: 'Passer' }).click(); await pause(1500); await a.photo('photos/14-bilan.png'); ok('6 cartes', await a.js("return document.querySelectorAll('.etape-bilan li').length") === 6)
+  await a.page.locator('.etape-bilan li button').first().click(); await pause(900); await a.page.getByRole('button', { name: "Changer l'image" }).click(); await pause(6000); await a.photo('photos/14-image.png'); ok("d'autres images proposées", await a.js("return document.querySelectorAll('.autres-images img').length") > 0, String(await a.js("return document.querySelectorAll('.autres-images img').length")))
+  await a.page.keyboard.press('Escape'); await pause(300); await a.page.locator('.carte-en-grand .fermer').click(); await pause(300); await a.page.getByRole('button', { name: /album/ }).click(); await pause(1500)
   await a.fermer(); await pause(2500)
   a = await lancer(); await a.attendre("return !!document.querySelector('.appli')"); await pause(1500); await a.js("location.hash = '#/biblio/film'; dispatchEvent(new PopStateEvent('popstate'))"); await pause(2500)
-  ok("tout est gardé après avoir fermé l'appli", (await a.js("return [...document.querySelectorAll('.nom')].map(n => n.textContent).join(' | ')")).includes('Mes préférés')); await a.photo('photos/12-relance.png')
+  ok("tout est gardé après avoir fermé l'appli", (await a.js("return [...document.querySelectorAll('.nom')].map(n => n.textContent).join(' | ')")).includes('Mes préférés')); await a.photo('photos/12-relance.png'); await aller('#/boosters', 2500); ok('les cartes aussi', await a.js("return document.querySelectorAll('.album-grille li').length") === 6)
   await a.fermer()
 } catch (e) { rates++; console.log('ARRÊT', e.message.slice(0, 700)); bureau('erreur.png') }
 console.log(`${n} réussis, ${rates} ratés`); process.exit(rates ? 1 : 0)
