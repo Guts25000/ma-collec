@@ -20,7 +20,11 @@ try {
   const id = await a.jsa("return (await import('/src/donnees/collection.ts')).tousLesTitres().find((t) => t.titre === 'The Walking Dead').id")
   await aller(`#/fiche/${id}`, 'fiche', 5000); await a.js("document.querySelector('.scene').scrollTo(0, 620)"); await pause(2500); await a.photo('photos/i-fiche2.png')
   ok('la fiche', await a.js("return !!document.querySelector('.fiche h1')"))
-  await aller('#/calendrier', 'calendrier'); await aller('#/compte', 'compte'); await aller('#/ajouter', 'ajouter')
+  await aller('#/calendrier', 'calendrier'); await aller('#/compte', 'compte'); await aller('#/ajouter', 'ajouter', 7000)
+  ok('des classiques proposés', await a.js("return document.querySelectorAll('.idee').length") === 24)
+  await a.js("document.querySelector('.idee-choix button').click()"); await pause(2000); await a.photo('photos/i-classique.png')
+  ok('un classique coché', await a.js("return document.querySelectorAll('.idee').length") === 24)
+  await aller('#/retro/2026', 'retro', 4000); await aller('#/ajouter', 'ajouter2', 1500)
   await a.jsa("const c = document.querySelector('#ajouter-recherche'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(c, 'dune'); c.dispatchEvent(new Event('input', { bubbles: true }))"); await pause(8000); await a.photo('photos/i-recherche.png')
   ok('des résultats', await a.js("return document.querySelectorAll('.resultat').length") > 8, String(await a.js("return document.querySelectorAll('.resultat').length")))
   // la version en ligne, telle qu'il l'ouvrira

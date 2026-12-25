@@ -1,0 +1,42 @@
+# Branche temporaire : essais de l'appli
+name: Essai iPhone
+on:
+  push:
+    branches: [essais]
+    paths: ['iphone.mjs', '.github/workflows/iphone.yml']
+permissions:
+  contents: read
+concurrency:
+  group: essai-iphone
+  cancel-in-progress: true
+jobs:
+  iphone:
+    runs-on: ${{ matrix.machine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: code
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: cd code && npm ci && (npx vite --port 1420 > ../vite.log 2>&1 &) && sleep 4
+      - run: |
+          sudo safaridriver --enable
+          xcrun simctl list devices available | grep iPhone | tail -12
+          ID=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b; xcrun simctl ui "$ID" appearance dark || true
+      - run: node iphone.mjs
+        timeout-minutes: 15
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: photos-iphone-${{ matrix.machine }}
+          path: |
+            photos
+            vite.log
