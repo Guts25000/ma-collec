@@ -3,8 +3,9 @@
  *  - la recherche se fait sur Wikipédia en français ;
  *  - les affiches viennent de Wikipédia en anglais (la version française n'a pas le droit d'en héberger).
  */
-import { simplifier, type Titre, type TypeOeuvre } from '../modele'
+import { simplifier, type Role, type Titre, type TypeOeuvre } from '../modele'
 import { classer, resultat, type Resultat } from './commun'
+import { lireDistributionFilm, lireDistributionJeu, lireRolesEntreParentheses, MAX_ROLES, nettoyerWiki } from './distribution'
 import { adresse, json } from './http'
 
 const FR = 'https://fr.wikipedia.org/w/api.php'
@@ -18,6 +19,7 @@ interface Page {
   langlinks?: { lang: string; title: string }[]
   thumbnail?: { source: string; width: number; height: number }
   missing?: boolean
+  revisions?: { slots: { main: { content: string } } }[]
 }
 type Reponse = { query?: { pages?: Page[]; redirects?: { from: string; to: string }[]; normalized?: { from: string; to: string }[] } }
 
@@ -118,28 +120,102 @@ export async function chercherWikipedia(type: 'film' | 'jeu', recherche: string,
   return classer(liste, recherche)
 }
 
-async function affichesAnglaises(titres: string[], signal?: AbortSignal): Promise<Map<string, string>> {
-  const resultat = new Map<string, string>()
+/** Les images principales de plusieurs pages d'un coup, retrouvées par le nom demandé (50 au plus). */
+async function imagesDePages(base: string, titres: string[], taille: number, licence: 'any' | 'free', signal?: AbortSignal): Promise<Map<string, Page>> {
+  const resultat = new Map<string, Page>()
   if (!titres.length) return resultat
-  const rep = await pages(EN, {
-    titles: titres.join('|'),
-    prop: 'pageimages',
+  const rep = await pages(base, {
+    titles: titres.slice(0, 50).join('|'),
+    prop: 'pageimages|description',
     piprop: 'thumbnail',
-    pithumbsize: 600,
+    pithumbsize: taille,
     pilimit: 50,
-    pilicense: 'any',
+    pilicense: licence,
     redirects: 1,
   }, signal)
   const renvois = new Map<string, string>()
   for (const r of [...(rep.query?.normalized ?? []), ...(rep.query?.redirects ?? [])]) renvois.set(r.from, r.to)
   const suivre = (t: string) => { let x = t; for (let i = 0; i < 3 && renvois.has(x); i++) x = renvois.get(x)!; return x }
-  const parPage = new Map((rep.query?.pages ?? []).map((p) => [p.title, p.thumbnail]))
+  const parPage = new Map((rep.query?.pages ?? []).map((p) => [p.title, p]))
   for (const t of titres) {
-    const image = parPage.get(suivre(t))
-    // une image très large est un logo ou une photo, pas une affiche
-    if (image && image.width / image.height < 1.15) resultat.set(t, imagePropre(image.source)!)
+    const page = parPage.get(suivre(t))
+    if (page && !page.missing) resultat.set(t, page)
   }
   return resultat
+}
+
+async function affichesAnglaises(titres: string[], signal?: AbortSignal): Promise<Map<string, string>> {
+  const affiches = new Map<string, string>()
+  for (const [t, { thumbnail: image }] of await imagesDePages(EN, titres, 600, 'any', signal)) {
+    // une image très large est un logo ou une photo, pas une affiche
+    if (image && image.width / image.height < 1.15) affiches.set(t, imagePropre(image.source)!)
+  }
+  return affiches
+}
+
+const METIER = /act(eur|rice|or|ress)|com[ée]di|voice|doubl|chant|singer|music|rapp|humorist|réalis|direct|producer|product|écriv|writer|mannequin|model|présent|presenter|danse|catch|wrestl|personality|animat/i
+
+/** Ajoute la photo des acteurs qui ont une page Wikipédia. Un homonyme (« footballeur ») est écarté. */
+async function avecPhotos(base: string, roles: Role[], signal?: AbortSignal, liens = new Map<string, string>()): Promise<{ roles: Role[]; connus: Set<string> }> {
+  const noms = [...new Set(roles.map((r) => r.acteur).filter((n) => n !== null))]
+  const pageDe = (nom: string) => liens.get(nom) ?? nom
+  const parPage = await imagesDePages(base, noms.map(pageDe), 330, 'free', signal).catch(() => new Map<string, Page>())
+  const trouves = new Map(noms.map((n) => [n, parPage.get(pageDe(n))]))
+  const connus = new Set(noms.filter((n) => METIER.test(trouves.get(n)?.description ?? '')))
+  return {
+    connus,
+    roles: roles.map((r) => (r.acteur && connus.has(r.acteur) ? { ...r, photo: imagePropre(trouves.get(r.acteur)?.thumbnail?.source) } : r)),
+  }
+}
+
+async function texteDePage(base: string, page: string, signal?: AbortSignal): Promise<string> {
+  const rep = await pages(base, { titles: page, prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', redirects: 1 }, signal)
+  return rep.query?.pages?.[0]?.extract ?? ''
+}
+
+/** La page telle qu'elle est écrite, avec ses liens : les listes y sont complètes. */
+async function sourceDePage(base: string, page: string, signal?: AbortSignal): Promise<string> {
+  const rep = await pages(base, { titles: page, prop: 'revisions', rvprop: 'content', rvslots: 'main', redirects: 1 }, signal)
+  return rep.query?.pages?.[0]?.revisions?.[0]?.slots.main.content ?? ''
+}
+
+export async function distributionFilm(page: string, signal?: AbortSignal): Promise<Role[]> {
+  const liens = new Map<string, string>()
+  return (await avecPhotos(FR, lireDistributionFilm(await sourceDePage(FR, page, signal), liens), signal, liens)).roles
+}
+
+/** Personnages et voix d'un jeu : surtout sur Wikipédia en anglais, plus détaillé sur les jeux. */
+export async function distributionJeu(noms: string[], pageFrancaise: string | null, signal?: AbortSignal): Promise<Role[]> {
+  const rep = await pages(EN, {
+    generator: 'search', gsrsearch: `${motsPropres(noms[0]).join(' ')} articletopic:video-games`, gsrlimit: 8,
+    prop: 'description|langlinks', lllang: 'fr', lllimit: 50,
+  }, signal)
+  const voulus = new Set(noms.map((n) => simplifier(sansParentheses(n))))
+  const page = (rep.query?.pages ?? [])
+    .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
+    .find((p) => /video game|visual novel/i.test(p.description ?? '') && [p.title, ...(p.langlinks ?? []).map((l) => l.title)].some((t) => voulus.has(simplifier(sansParentheses(t)))))
+  if (page) {
+    const couples = lireRolesEntreParentheses(await texteDePage(EN, page.title, signal))
+    if (couples.length) {
+      const { roles, connus } = await avecPhotos(EN, couples.map((c) => c.role), signal)
+      // sans « voiced by », on n'y croit que si c'est un vrai acteur, ou si la page en liste beaucoup
+      const bons = roles.filter((r, i) => couples[i].sur || couples.length >= 4 || connus.has(r.acteur!))
+      if (bons.length) return bons.slice(0, MAX_ROLES)
+    }
+  }
+  const fr = pageFrancaise ?? page?.langlinks?.[0]?.title
+  if (!fr) return []
+  const liens = new Map<string, string>()
+  const texte = nettoyerWiki(await sourceDePage(FR, fr, signal), liens)
+  const liste = lireDistributionJeu(texte)
+  const roles = liste.length ? liste : lireRolesEntreParentheses(texte).map((c) => c.role)
+  const { roles: photos, connus } = await avecPhotos(FR, roles, signal, liens)
+  return liste.length ? photos : photos.filter((r) => connus.has(r.acteur!))
+}
+
+/** La jaquette de la boîte, pour proposer une autre image que celle de Steam. */
+export async function jaquetteWikipedia(noms: string[], signal?: AbortSignal): Promise<string[]> {
+  return [...new Set((await affichesAnglaises(noms, signal)).values())]
 }
 
 /** Choisit le paragraphe d'introduction qui raconte l'histoire, sans aller jusqu'aux spoilers. */
@@ -178,10 +254,8 @@ function ligne(texte: string, nom: string): string | null {
 
 /** Tout ce qu'on peut tirer d'une page de film ou de jeu. */
 export async function detailsWikipedia(page: string, signal?: AbortSignal): Promise<Partial<Titre>> {
-  const rep = await pages(FR, { titles: page, prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', redirects: 1 }, signal)
-  const texte = rep.query?.pages?.[0]?.extract
-  if (!texte) return {}
-  return lirePage(texte)
+  const texte = await texteDePage(FR, page, signal)
+  return texte ? lirePage(texte) : {}
 }
 
 export function lirePage(texte: string): Partial<Titre> {

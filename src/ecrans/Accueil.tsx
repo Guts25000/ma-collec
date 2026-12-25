@@ -1,123 +1,143 @@
-/** L'accueil : ton étagère. Ce qui est en cours montre sa couverture, le reste est rangé par la tranche. */
-import { Dices, Plus, Search } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Defilant } from '../composants/Defilant'
-import { Affiche, Tranche } from '../composants/objets'
-import { modifier, useCollection } from '../donnees/collection'
-import { avancer, estAuBout, NOM_TYPE, progressionCourte, type Titre } from '../modele'
+/** L'accueil : ce que tu as en cours, quoi lancer ce soir, tes bibliothèques, ce qui sort bientôt. */
+import { CalendarClock, Dices, Plus, Search } from 'lucide-react'
+import { useMemo, type CSSProperties } from 'react'
+import { cleJour } from '../activite'
 import { annoncer } from '../composants/annonces'
+import { Jauge } from '../composants/champs'
 import { Chat } from '../composants/Chat'
-import { filtres, FILTRES_VIDES } from './Collec'
+import { Defilant } from '../composants/Defilant'
+import { ICONE_TYPE } from '../composants/icones'
+import { Livre } from '../composants/livre/Livre'
+import { menuTitre } from '../composants/menus'
+import { MiniMeuble } from '../composants/MiniMeuble'
+import { Page } from '../composants/Page'
+import { teinteFiche } from '../composants/teintes'
+import { Vignette } from '../composants/Vignette'
+import { useAVenir } from '../donnees/avenir'
+import { modifier, useCollection, useEtageres, useProfil } from '../donnees/collection'
+import { useAffiche, useLogo } from '../donnees/images'
+import { avancer, episodesDeLaSaison, estAuBout, progressionCourte, TYPES, type Titre } from '../modele'
 
 const recents = (champ: 'modifie_le' | 'ajoute_le' | 'fini_le') => (a: Titre, b: Titre) => (b[champ] ?? '').localeCompare(a[champ] ?? '')
 
 export function Accueil() {
   const titres = useCollection()
-  const enCours = titres.filter((t) => t.statut === 'en_cours').sort(recents('modifie_le'))
-  const aFaire = titres.filter((t) => t.statut === 'a_faire').sort(recents('ajoute_le'))
-  const finis = titres.filter((t) => t.statut === 'fini').sort(recents('fini_le'))
+  const profil = useProfil()
+  const aVenir = useAVenir()
+  const enCours = useMemo(() => titres.filter((t) => t.statut === 'en_cours').sort(recents('modifie_le')), [titres])
+  const aFaire = useMemo(() => titres.filter((t) => t.statut === 'a_faire').sort(recents('ajoute_le')), [titres])
+  const finis = useMemo(() => titres.filter((t) => t.statut === 'fini' && t.fini_le).sort(recents('fini_le')), [titres])
 
-  if (!titres.length) return <EtagereVide />
+  if (!titres.length) return <Bienvenue />
+
+  const h = new Date().getHours()
+  const salut = `${h >= 18 || h < 5 ? 'Bonsoir' : 'Salut'}${profil.pseudo ? ` ${profil.pseudo}` : ''}`
 
   return (
-    <div className="accueil">
-      <LienRecherche />
-      <h1 className="invisible">Ton étagère</h1>
+    <Page titre={salut} className="accueil" sousTitre={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}
+      actions={<a className="bouton" href="#/ajouter"><Search aria-hidden="true" /> Ajouter un titre</a>}>
+      {enCours.length > 0 && (
+        <section>
+          <h2>Reprendre</h2>
+          <Defilant nom="Reprendre" className="reprises">{enCours.map((t) => <Reprise key={t.id} t={t} />)}</Defilant>
+        </section>
+      )}
 
-      <Planche nom="En cours" compte={enCours.length} vide={!enCours.length && 'Rien en cours. Pioche dans «\u00a0À faire\u00a0» pour commencer quelque chose.'}>
-        {enCours.map((t) => <EnFacade key={t.id} t={t} />)}
-      </Planche>
+      {aFaire.length > 1 && <Pioche titres={aFaire} />}
 
-      <Planche
-        nom="À faire"
-        compte={aFaire.length}
-        vide={!aFaire.length && 'Ta liste est vide. Ajoute ce que tu veux voir, jouer ou lire plus tard.'}
-        action={aFaire.length > 1 && <a className="bouton fort" href="#/tirage"><Dices aria-hidden="true" /> Je sais pas quoi lancer</a>}
-      >
-        {aFaire.map((t) => <Tranche key={t.id} t={t} />)}
-      </Planche>
+      <section>
+        <h2>Tes bibliothèques</h2>
+        <div className="mini-meubles">{TYPES.map((type) => { const l = titres.filter((t) => t.type === type); return l.length ? <MiniMeuble key={type} type={type} titres={l} /> : null })}</div>
+      </section>
+
+      {aVenir.length > 0 && (
+        <section>
+          <div className="titre-section"><h2>Bientôt</h2><a className="lien" href="#/calendrier">Voir le calendrier</a></div>
+          <ul className="groupe a-venir">
+            {aVenir.slice(0, 5).map(({ t, le, nom }) => {
+              const Icone = ICONE_TYPE[t.type]
+              return (
+                <li key={t.id}><a href={`#/fiche/${t.id}`}><span className="a-venir-icone" data-type={t.type}><Icone aria-hidden="true" /></span><span><b>{t.titre}</b><i>{nom}</i></span><time dateTime={le}><CalendarClock aria-hidden="true" /> {dans(le)}</time></a></li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
       {finis.length > 0 && (
-        <Planche
-          nom="Finis"
-          compte={finis.length}
-          action={
-            <a className="bouton" href="#/collec" onClick={() => filtres.changer({ ...FILTRES_VIDES, statut: 'fini' })}>Tout voir</a>
-          }
-        >
-          {finis.slice(0, 60).map((t) => <Tranche key={t.id} t={t} note />)}
-        </Planche>
+        <section>
+          <h2>Terminés récemment</h2>
+          <Defilant nom="Terminés récemment" className="rangee">{finis.slice(0, 24).map((t) => <Vignette key={t.id} t={t} avecType />)}</Defilant>
+        </section>
       )}
-    </div>
+    </Page>
   )
 }
 
-const LienRecherche = () => (
-  <a className="lien-recherche" href="#/ajouter">
-    <Search aria-hidden="true" />
-    <span>Film, série, jeu, manga, animé</span>
-  </a>
-)
-
-function Planche({ nom, compte, action, vide, children }: { nom: string; compte: number; action?: ReactNode; vide?: string | false; children: ReactNode }) {
-  return (
-    <section className="planche" aria-label={nom}>
-      <div className="planche-nom">
-        <h2>{nom}</h2>
-        {compte > 0 && <span className="planche-compte">{compte}</span>}
-        {action && <div className="planche-action">{action}</div>}
-      </div>
-      {vide ? <p className="planche-vide">{vide}</p> : <Defilant nom={nom} className="rayon">{children}</Defilant>}
-      <div className="bois" aria-hidden="true" />
-    </section>
-  )
+/** « demain », « samedi », « 12 janvier » */
+export function dans(jour: string): string {
+  const d = new Date(`${jour}T12:00:00`)
+  const n = Math.round((Date.parse(`${jour}T12:00:00`) - Date.parse(`${cleJour(new Date())}T12:00:00`)) / 86_400_000)
+  if (n === 0) return "aujourd'hui"
+  if (n === 1) return 'demain'
+  if (n < 7) return d.toLocaleDateString('fr-FR', { weekday: 'long' })
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
 }
 
-/** Un titre en cours : couverture visible, et une étiquette au bord de la planche pour avancer d'un cran. */
-function EnFacade({ t }: { t: Titre }) {
-  const progression = progressionCourte(t)
-  const auBout = estAuBout(t)
+export const partFaite = (t: Titre): number | null => {
+  const p = t.progression ?? 0
+  if (t.type === 'serie') { const max = episodesDeLaSaison(t); return max ? p / max : null }
+  return t.type !== 'jeu' && t.total ? p / t.total : null
+}
+
+/** Une grande carte, comme « À suivre » sur Apple TV. */
+function Reprise({ t }: { t: Titre }) {
+  const etageres = useEtageres(t.type)
+  const affiche = useAffiche(t.affiche)
+  const logo = useLogo(t.logo)
+  const part = partFaite(t)
+  const place = progressionCourte(t)
 
   async function plusUn() {
     const suite = avancer(t)
     await modifier(t.id, suite)
-    if (estAuBout({ ...t, ...suite })) {
-      annoncer(`${t.titre}\u00a0: c'était le dernier\u00a0!`, {
-        nom: 'Ranger dans les finis',
-        faire: () => void modifier(t.id, { statut: 'fini' }),
-      })
-    }
+    if (estAuBout({ ...t, ...suite })) annoncer(`${t.titre}\u00a0: c'était le dernier\u00a0!`, { nom: 'Ranger dans les finis', faire: () => void modifier(t.id, { statut: 'fini' }) })
   }
 
   return (
-    <div className="facade">
-      <a href={`#/fiche/${t.id}`} aria-label={t.titre}><Affiche t={t} /></a>
-      <div className="etiquette" data-type={t.type}>
-        <span>{progression ?? NOM_TYPE[t.type].un}</span>
-        {progression && !auBout && (
-          <button onClick={() => void plusUn()} aria-label={`${t.titre} : avancer d'un`}><Plus aria-hidden="true" /></button>
-        )}
-      </div>
+    <div className="reprise" style={teinteFiche(t)} onContextMenu={(e) => { e.preventDefault(); menuTitre(e, t, etageres) }}>
+      <a href={`#/fiche/${t.id}`} aria-label={t.titre}>
+        {t.fond ? <img className="reprise-fond" src={t.fond} alt="" draggable={false} /> : affiche && <><img className="reprise-fond floue" src={affiche} alt="" draggable={false} /><img className="reprise-affiche" src={affiche} alt="" draggable={false} /></>}
+        <span className="reprise-texte">
+          {logo && logo.clarte > 0.35 ? <img src={logo.src} alt="" style={{ aspectRatio: `${logo.l} / ${logo.h}` }} draggable={false} /> : <b>{t.titre}</b>}
+          {place && <span>{place}</span>}
+          {part !== null && <Jauge part={part} />}
+        </span>
+      </a>
+      {place && !estAuBout(t) && <button className="rond verre" onClick={() => void plusUn()} aria-label={`${t.titre} : avancer d'un`} title={t.type === 'jeu' ? 'Une heure de plus' : t.type === 'manga' ? 'Un tome de plus' : 'Un épisode de plus'}><Plus aria-hidden="true" /></button>}
     </div>
   )
 }
 
-function EtagereVide() {
+/** « Je sais pas quoi lancer » : un éventail de livres pris dans la liste. */
+function Pioche({ titres }: { titres: Titre[] }) {
+  const cinq = useMemo(() => [...titres].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 5), [titres.length])
   return (
-    <div className="accueil accueil-vide">
-      <div className="bienvenue">
-        <h1>Ton étagère est vide</h1>
-        <p>Cherche un premier titre&nbsp;: l'affiche, le résumé et la date se remplissent tout seuls.</p>
-        <LienRecherche />
-      </div>
-      <div className="planche">
-        <div className="rayon rayon-vide"><Chat /></div>
-        <div className="bois" aria-hidden="true" />
-      </div>
-      <div className="planche">
-        <div className="rayon rayon-vide" />
-        <div className="bois" aria-hidden="true" />
-      </div>
+    <a className="pioche" href="#/tirage">
+      <span className="pioche-livres" aria-hidden="true">{cinq.map((t, i) => <span key={t.id} style={{ '--i': i - (cinq.length - 1) / 2 } as CSSProperties}><Livre t={t} echelle={0.62} face /></span>)}</span>
+      <span className="pioche-texte"><b>Tu sais pas quoi lancer&nbsp;?</b><span className="doux">{titres.length} titres attendent sur tes étagères.</span></span>
+      <span className="bouton fort grand"><Dices aria-hidden="true" /> Choisis pour moi</span>
+    </a>
+  )
+}
+
+function Bienvenue() {
+  return (
+    <div className="page bienvenue">
+      <div className="bienvenue-scene"><Chat /><span className="biblio-vide-planche" aria-hidden="true" /></div>
+      <h1>Ta bibliothèque t'attend</h1>
+      <p className="doux">Cherche un film, une série, un jeu, un manga ou un animé. L'affiche, les acteurs et le résumé arrivent tout seuls.</p>
+      <a className="bouton fort grand" href="#/ajouter"><Search aria-hidden="true" /> Chercher un premier titre</a>
     </div>
   )
 }

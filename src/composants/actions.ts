@@ -44,9 +44,9 @@ export async function enregistrerFichier(nom: string, contenu: string): Promise<
 }
 
 /** Une image choisie sur l'appareil → petite affiche encodée en texte, pour être rangée dans la base. */
-export async function imageVersAffiche(fichier: File): Promise<string> {
+export async function imageVersAffiche(fichier: Blob, largeur = 600): Promise<string> {
   const bitmap = await createImageBitmap(fichier)
-  const echelle = Math.min(1, 480 / bitmap.width, 720 / bitmap.height)
+  const echelle = Math.min(1, largeur / bitmap.width, (largeur * 1.5) / bitmap.height)
   const toile = document.createElement('canvas')
   toile.width = Math.round(bitmap.width * echelle)
   toile.height = Math.round(bitmap.height * echelle)

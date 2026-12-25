@@ -6,6 +6,7 @@ import scriptSql from '../../supabase/schema.sql?raw'
 import { cleTmdbValide } from '../catalogues/tmdb'
 import { copier, enregistrerFichier, ouvrirLien } from '../composants/actions'
 import { annoncer } from '../composants/annonces'
+import { Page } from '../composants/Page'
 import { changerReglage, reglages, useCollection, useReglage } from '../donnees/collection'
 import { useBoite } from '../donnees/etat'
 import { creerSauvegarde, importer } from '../donnees/sauvegarde'
@@ -13,14 +14,13 @@ import { codeDeLiaison, etatSynchro, lireCodeDeLiaison, seConnecter, seDeconnect
 
 export function Reglages() {
   return (
-    <div className="page reglages">
-      <h1>Réglages</h1>
+    <Page titre="Réglages" className="reglages">
       <Apparence />
-      <CleTmdb />
       <Synchro />
+      <CleTmdb />
       <Sauvegarde />
       <Sources />
-    </div>
+    </Page>
   )
 }
 
@@ -28,16 +28,31 @@ const Lien = ({ url, children }: { url: string; children: string }) => (
   <a className="lien" href={url} onClick={(e) => { e.preventDefault(); void ouvrirLien(url) }}>{children}<ExternalLink aria-hidden="true" /></a>
 )
 
+/** Les mêmes couleurs que sur Mac. */
+const ACCENTS = [['bleu', 'Bleu', '#0a84ff'], ['violet', 'Violet', '#a550f0'], ['rose', 'Rose', '#f0468f'], ['rouge', 'Rouge', '#f0423c'], ['orange', 'Orange', '#f0780a'], ['vert', 'Vert', '#28a849'], ['graphite', 'Graphite', '#7c7c84']] as const
+
 function Apparence() {
   const theme = useReglage('theme') ?? 'sombre'
+  const accent = useReglage('accent') ?? 'bleu'
   const choix = [['sombre', 'Sombre', Moon], ['clair', 'Clair', Sun], ['auto', 'Auto', Monitor]] as const
   return (
     <section>
       <h2>Apparence</h2>
-      <div className="bascule" role="radiogroup" aria-label="Thème">
-        {choix.map(([cle, nom, Icone]) => (
-          <button key={cle} role="radio" aria-checked={theme === cle} onClick={() => void changerReglage('theme', cle)}><Icone aria-hidden="true" /> {nom}</button>
-        ))}
+      <div className="groupe">
+        <div className="rangee-reglage">
+          <b>Thème</b>
+          <div className="segments" role="radiogroup" aria-label="Thème">
+            {choix.map(([cle, nom, Icone]) => (
+              <button key={cle} role="radio" aria-checked={theme === cle} onClick={() => void changerReglage('theme', cle)}><Icone aria-hidden="true" /> {nom}</button>
+            ))}
+          </div>
+        </div>
+        <div className="rangee-reglage">
+          <b>Couleur des boutons</b>
+          <div className="pastilles" role="radiogroup" aria-label="Couleur des boutons">
+            {ACCENTS.map(([cle, nom, couleur]) => <button key={cle} role="radio" aria-checked={accent === cle} aria-pressed={accent === cle} aria-label={nom} title={nom} style={{ background: couleur }} onClick={() => void changerReglage('accent', cle)} />)}
+          </div>
+        </div>
       </div>
     </section>
   )
@@ -67,11 +82,12 @@ function CleTmdb() {
   return (
     <section>
       <h2>Films et séries en meilleure qualité</h2>
+      <div className="carte">
       {cle ? (
         <p className="ok"><Check aria-hidden="true" /> TMDB est branché&nbsp;: affiches en haute définition et résumés en français. <button className="lien" onClick={() => void changerReglage('tmdb_cle', null)}>Retirer la clé</button></p>
       ) : (
         <>
-          <p>Sans rien faire, les films viennent de Wikipédia et les séries de TVmaze. Avec une clé TMDB gratuite, tu as des affiches plus nettes et plus de choix.</p>
+          <p>Sans rien faire, les films viennent de Wikipédia et les séries de TVmaze. Avec une clé TMDB gratuite, tu as des affiches plus nettes, les vrais logos sur les tranches et les photos de tous les acteurs.</p>
           <p><Lien url="https://www.themoviedb.org/settings/api">Créer ma clé sur TMDB</Lien></p>
           <form className="ligne" onSubmit={(e) => void valider(e)}>
             <input id="tmdb-cle" value={saisie} onChange={(e) => setSaisie(e.target.value)} placeholder="Colle ta clé ici" aria-label="Clé TMDB" autoComplete="off" spellCheck={false} />
@@ -80,6 +96,7 @@ function CleTmdb() {
           {etat !== 'repos' && etat !== 'verif' && <p className="erreur" role="alert">{etat}</p>}
         </>
       )}
+      </div>
     </section>
   )
 }
@@ -89,7 +106,7 @@ function Synchro() {
   return (
     <section>
       <h2>Synchro PC et téléphone</h2>
-      {etat.phase === 'eteinte' ? <Connexion /> : <Connecte />}
+      <div className="carte">{etat.phase === 'eteinte' ? <Connexion /> : <Connecte />}</div>
     </section>
   )
 }
@@ -294,23 +311,25 @@ function Sauvegarde() {
   return (
     <section>
       <h2>Sauvegarde</h2>
-      <p>Un fichier avec tous tes titres, tes notes et tes avis. L'importer n'efface rien&nbsp;: il complète ta collec'.</p>
+      <div className="carte">
+      <p>Un fichier avec tous tes titres, tes notes, tes avis et tes étagères. L'importer n'efface rien&nbsp;: il complète ta collec'.</p>
       <div className="boutons">
         <button className="bouton" onClick={() => void exporter()} disabled={!nombre}><Download aria-hidden="true" /> Exporter</button>
         <label className="bouton"><Upload aria-hidden="true" /> Importer<input ref={fichier} id="import-fichier" type="file" accept=".json,application/json" onChange={(e) => void lire(e.target.files?.[0])} /></label>
       </div>
       {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      </div>
     </section>
   )
 }
 
 function Sources() {
   return (
-    <section className="sources doux">
+    <section className="sources">
       <h2>D'où viennent les infos</h2>
       <p>
-        Films et résumés&nbsp;: <Lien url="https://fr.wikipedia.org">Wikipédia</Lien> (textes sous licence CC BY-SA). Séries&nbsp;: <Lien url="https://www.tvmaze.com">TVmaze</Lien>. Jeux&nbsp;: <Lien url="https://store.steampowered.com">Steam</Lien>.
-        Mangas et animés&nbsp;: <Lien url="https://anilist.co">AniList</Lien>. Si tu ajoutes une clé&nbsp;: ce produit utilise l'API de <Lien url="https://www.themoviedb.org">TMDB</Lien> mais n'est ni approuvé ni certifié par TMDB.
+        Films, acteurs et résumés&nbsp;: <Lien url="https://fr.wikipedia.org">Wikipédia</Lien> (textes sous licence CC BY-SA). Séries&nbsp;: <Lien url="https://www.tvmaze.com">TVmaze</Lien>. Jeux&nbsp;: <Lien url="https://store.steampowered.com">Steam</Lien>.
+        Mangas et animés&nbsp;: <Lien url="https://anilist.co">AniList</Lien> et <Lien url="https://myanimelist.net">MyAnimeList</Lien>. Si tu ajoutes une clé&nbsp;: ce produit utilise l'API de <Lien url="https://www.themoviedb.org">TMDB</Lien> mais n'est ni approuvé ni certifié par TMDB.
       </p>
     </section>
   )

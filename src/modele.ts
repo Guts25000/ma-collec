@@ -6,6 +6,36 @@
 export type TypeOeuvre = 'film' | 'serie' | 'jeu' | 'manga' | 'anime'
 export type Statut = 'a_faire' | 'en_cours' | 'fini' | 'abandonne'
 
+/** Un personnage et la personne qui le joue (ou lui prête sa voix). */
+export interface Role {
+  personnage: string | null
+  /** image du personnage, si le catalogue en a une */
+  image: string | null
+  acteur: string | null
+  photo: string | null
+  /** la voix française, pour les films étrangers et les animés */
+  vf: string | null
+}
+
+/** Une ligne de l'activité : « fini le 25 décembre », « noté 9 »… */
+export interface Evenement {
+  le: string
+  quoi: 'ajout' | 'debut' | 'fin' | 'abandon' | 'reprise' | 'note' | 'progres'
+  /** la note, ou l'endroit où tu en es */
+  valeur?: string
+}
+
+/** La tranche telle que tu l'as personnalisée. */
+export interface StyleDos {
+  /** « affiche » = le bord de l'affiche se prolonge sur la tranche ; « uni » = une couleur */
+  fond: 'affiche' | 'uni'
+  couleur: string | null
+  /** une des écritures de composants/livre/polices.ts */
+  police: string | null
+  /** utiliser le vrai logo quand il y en a un */
+  logo: boolean
+}
+
 export interface Titre {
   id: string
   type: TypeOeuvre
@@ -44,7 +74,24 @@ export interface Titre {
   id_api: string | null
   /** page web de la source */
   lien: string | null
+  commence_le: string | null
   fini_le: string | null
+  distribution: Role[] | null
+  distribution_source: string | null
+  /** le vrai logo, en image transparente */
+  logo: string | null
+  /** grande image de fond pour la fiche */
+  fond: string | null
+  /** l'affiche du catalogue, gardée quand tu mets la tienne à la place */
+  affiche_origine: string | null
+  /** l'étagère choisie à la main ; null = rangé selon le statut */
+  etagere: string | null
+  /** la place sur l'étagère (voir rangement.ts) */
+  rang: string | null
+  /** true = couverture visible, false = tranche, null = comme le reste de l'étagère */
+  de_face: boolean | null
+  dos: StyleDos | null
+  historique: Evenement[]
   ajoute_le: string
   /** sert à la synchro : la version la plus récente gagne */
   modifie_le: string
@@ -52,15 +99,17 @@ export interface Titre {
   supprime: boolean
 }
 
+const EVENEMENTS: Evenement['quoi'][] = ['ajout', 'debut', 'fin', 'abandon', 'reprise', 'note', 'progres']
+
 export const TYPES: TypeOeuvre[] = ['film', 'serie', 'jeu', 'manga', 'anime']
 export const STATUTS: Statut[] = ['a_faire', 'en_cours', 'fini', 'abandonne']
 
-export const NOM_TYPE: Record<TypeOeuvre, { un: string; plusieurs: string; cote: string }> = {
-  film: { un: 'Film', plusieurs: 'Films', cote: 'FIL' },
-  serie: { un: 'Série', plusieurs: 'Séries', cote: 'SÉR' },
-  jeu: { un: 'Jeu', plusieurs: 'Jeux', cote: 'JEU' },
-  manga: { un: 'Manga', plusieurs: 'Mangas', cote: 'MAN' },
-  anime: { un: 'Animé', plusieurs: 'Animés', cote: 'ANI' },
+export const NOM_TYPE: Record<TypeOeuvre, { un: string; plusieurs: string; feminin?: boolean }> = {
+  film: { un: 'Film', plusieurs: 'Films' },
+  serie: { un: 'Série', plusieurs: 'Séries', feminin: true },
+  jeu: { un: 'Jeu', plusieurs: 'Jeux' },
+  manga: { un: 'Manga', plusieurs: 'Mangas' },
+  anime: { un: 'Animé', plusieurs: 'Animés' },
 }
 
 export const NOM_STATUT: Record<Statut, string> = {
@@ -126,7 +175,18 @@ export function nouveauTitre(base: Partial<Titre> & Pick<Titre, 'type' | 'titre'
     source_api: null,
     id_api: null,
     lien: null,
+    commence_le: null,
     fini_le: null,
+    distribution: null,
+    distribution_source: null,
+    logo: null,
+    fond: null,
+    affiche_origine: null,
+    etagere: null,
+    rang: null,
+    de_face: null,
+    dos: null,
+    historique: [],
     ajoute_le: maintenant,
     modifie_le: maintenant,
     supprime: false,
@@ -151,11 +211,17 @@ export function verifierTitre(brut: unknown): Titre | null {
   const couleurs = Array.isArray(x.couleurs) ? x.couleurs.filter((c) => /^#[0-9a-f]{6}$/i.test(String(c))) : []
   const saisons = Array.isArray(x.saisons) ? x.saisons.map(nombre) : []
   const base = nouveauTitre({ type: x.type as TypeOeuvre, titre, source_api: texte(x.source_api), id_api: texte(x.id_api) })
+  const image = (v: unknown) => (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(texte(v) ?? '') ? (v as string) : lienWeb(v))
+  const objets = (v: unknown) => (Array.isArray(v) ? v.filter((o): o is Record<string, unknown> => !!o && typeof o === 'object') : [])
+  const roles = objets(x.distribution)
+    .map((o): Role => ({ personnage: texte(o.personnage), image: image(o.image), acteur: texte(o.acteur), photo: image(o.photo), vf: texte(o.vf) }))
+    .filter((o) => o.personnage || o.acteur)
+  const dos = x.dos && typeof x.dos === 'object' ? (x.dos as Record<string, unknown>) : null
   return {
     ...base,
     id: texte(x.id) ?? base.id,
     titre_original: texte(x.titre_original),
-    affiche: /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(texte(x.affiche) ?? '') ? (x.affiche as string) : lienWeb(x.affiche),
+    affiche: image(x.affiche),
     couleurs: couleurs.length ? couleurs : null,
     resume: texte(x.resume),
     resume_source: texte(x.resume_source),
@@ -173,7 +239,27 @@ export function verifierTitre(brut: unknown): Titre | null {
     saisons: saisons.length && saisons.every((n) => n !== null) ? (saisons as number[]) : null,
     unite: x.unite === 'tome' || x.unite === 'chapitre' ? x.unite : base.unite,
     lien: lienWeb(x.lien),
+    commence_le: date(x.commence_le),
     fini_le: date(x.fini_le),
+    distribution: Array.isArray(x.distribution) ? roles : null,
+    distribution_source: texte(x.distribution_source),
+    logo: image(x.logo),
+    fond: image(x.fond),
+    affiche_origine: image(x.affiche_origine),
+    etagere: texte(x.etagere),
+    rang: texte(x.rang),
+    de_face: typeof x.de_face === 'boolean' ? x.de_face : null,
+    dos: dos
+      ? {
+          fond: dos.fond === 'uni' ? 'uni' : 'affiche',
+          couleur: /^#[0-9a-f]{6}$/i.test(String(dos.couleur)) ? (dos.couleur as string) : null,
+          police: texte(dos.police),
+          logo: dos.logo !== false,
+        }
+      : null,
+    historique: objets(x.historique)
+      .filter((o) => date(o.le) && EVENEMENTS.includes(o.quoi as Evenement['quoi']))
+      .map((o) => ({ le: date(o.le)!, quoi: o.quoi as Evenement['quoi'], ...(texte(o.valeur) ? { valeur: o.valeur as string } : {}) })),
     ajoute_le: date(x.ajoute_le) ?? base.ajoute_le,
     modifie_le: date(x.modifie_le) ?? base.modifie_le,
     supprime: x.supprime === true,
@@ -196,9 +282,6 @@ export function simplifier(texte: string): string {
 /** Titre sans l'article du début, pour trier comme dans une médiathèque. */
 export const cleDeTri = (titre: string) =>
   simplifier(titre).replace(/^(le|la|les|l|un|une|the|a|an) (?=.)/, '')
-
-/** Les trois lettres de l'étiquette collée sur la tranche : « The Witcher 3 » → « WIT ». */
-export const cote = (titre: string) => cleDeTri(titre).replace(/ /g, '').slice(0, 3).toUpperCase() || '???'
 
 /** « 5 saisons », avec une espace insécable pour ne pas couper la ligne au milieu */
 const pluriel = (n: number, mot: string) => `${n}\u00a0${mot}${n > 1 ? 's' : ''}`

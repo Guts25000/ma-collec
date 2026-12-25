@@ -1,29 +1,31 @@
-import { Library, LayoutGrid, Plus, RefreshCw, SlidersHorizontal, TriangleAlert } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { CalendarDays, CircleUserRound, House, LayoutGrid, Library, Plus, RefreshCw, Settings, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { dansTauri } from './catalogues/http'
 import { Annonces } from './composants/annonces'
-import { useReglage } from './donnees/collection'
+import { Ascenseur } from './composants/Ascenseur'
+import { Avatar } from './composants/Avatar'
+import { Feuilles } from './composants/Feuilles'
+import { ICONE_TYPE } from './composants/icones'
+import { MenuFlottant } from './composants/menu'
+import { useCollection, useProfil, useReglage } from './donnees/collection'
 import { useBoite } from './donnees/etat'
 import { Accueil } from './ecrans/Accueil'
 import { Ajouter } from './ecrans/Ajouter'
+import { Bibliotheque, derniereBiblio } from './ecrans/Bibliotheque'
+import { Calendrier } from './ecrans/Calendrier'
 import { Collec } from './ecrans/Collec'
+import { Compte } from './ecrans/Compte'
 import { Fiche } from './ecrans/Fiche'
 import { Reglages } from './ecrans/Reglages'
 import { Tirage } from './ecrans/Tirage'
-import { aller, useRoute } from './route'
+import { NOM_TYPE, TYPES, type TypeOeuvre } from './modele'
+import { aller, useRoute, type Ecran } from './route'
 import { etatSynchro } from './synchro/moteur'
-
-const MENU = [
-  { ecran: 'accueil', nom: 'Étagère', adresse: '#/', Icone: Library },
-  { ecran: 'collec', nom: "Collec'", adresse: '#/collec', Icone: LayoutGrid },
-  { ecran: 'ajouter', nom: 'Ajouter', adresse: '#/ajouter', Icone: Plus },
-  { ecran: 'reglages', nom: 'Réglages', adresse: '#/reglages', Icone: SlidersHorizontal },
-] as const
 
 export function App() {
   const route = useRoute()
   const scene = useRef<HTMLElement>(null)
-  useTheme()
+  useApparence()
   useRaccourcis()
 
   // chaque écran retrouve sa position quand on y revient
@@ -32,56 +34,122 @@ export function App() {
   useLayoutEffect(() => {
     const el = scene.current!
     el.scrollTop = route.sens === 'recule' ? (positions.current.get(ecranCle) ?? 0) : 0
-    const retenir = () => positions.current.set(ecranCle, el.scrollTop)
-    el.addEventListener('scroll', retenir, { passive: true })
-    return () => el.removeEventListener('scroll', retenir)
+    const suivre = () => {
+      positions.current.set(ecranCle, el.scrollTop)
+      el.toggleAttribute('data-defile', el.scrollTop > 30)
+    }
+    suivre()
+    el.addEventListener('scroll', suivre, { passive: true })
+    return () => el.removeEventListener('scroll', suivre)
   }, [ecranCle])
 
-  const actif = route.ecran === 'fiche' ? 'collec' : route.ecran === 'tirage' ? 'accueil' : route.ecran
+  const type = TYPES.includes(route.detail as TypeOeuvre) ? (route.detail as TypeOeuvre) : 'film'
 
   return (
     <div className={`appli ecran-${route.ecran}`}>
-      <nav className="menu" aria-label="Menu">
-        <p className="logo" aria-hidden="true">Ma<br />Collec'</p>
-        <ul>
-          {MENU.map(({ ecran, nom, adresse, Icone }) => (
-            <li key={ecran}><a href={adresse} aria-current={actif === ecran ? 'page' : undefined}><Icone aria-hidden="true" /><span>{nom}</span></a></li>
-          ))}
-        </ul>
-        <VoyantSynchro />
-      </nav>
-      <main className="scene" ref={scene} key="scene">
+      <BarreCote ecran={route.ecran} detail={route.detail} />
+      <main className="scene" ref={scene}>
         {route.ecran === 'accueil' && <Accueil />}
+        {route.ecran === 'biblio' && <Bibliotheque key={type} type={type} />}
         {route.ecran === 'collec' && <Collec />}
         {route.ecran === 'ajouter' && <Ajouter detail={route.detail} />}
         {route.ecran === 'fiche' && <Fiche key={route.detail} id={route.detail} />}
+        {route.ecran === 'calendrier' && <Calendrier />}
+        {route.ecran === 'compte' && <Compte />}
         {route.ecran === 'reglages' && <Reglages />}
         {route.ecran === 'tirage' && <Tirage />}
       </main>
+      <Ascenseur scene={scene} />
+      <BarreBas ecran={route.ecran} />
+      <Feuilles />
+      <MenuFlottant />
       <Annonces />
     </div>
   )
 }
 
-function VoyantSynchro() {
-  const etat = useBoite(etatSynchro)
-  if (etat.phase === 'eteinte') return null
+function Lien({ adresse, nom, Icone, actif, type, nombre }: { adresse: string; nom: string; Icone: LucideIcon; actif: boolean; type?: TypeOeuvre; nombre?: number }) {
   return (
-    <a className={`voyant ${etat.phase}`} href="#/reglages">
-      {etat.phase === 'erreur' ? <TriangleAlert aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-      <span>{{ ok: 'Synchronisé', encours: 'Synchro…', attente: 'En attente de réseau', erreur: 'Synchro en panne' }[etat.phase]}</span>
-    </a>
+    <li>
+      <a href={adresse} data-type={type} aria-current={actif ? 'page' : undefined}>
+        <Icone aria-hidden="true" /><span>{nom}</span>{!!nombre && <i className="chiffres">{nombre}</i>}
+      </a>
+    </li>
   )
 }
 
-function useTheme() {
+/** Sur PC : la barre de côté, comme dans Musique ou Livres sur Mac. */
+function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
+  const titres = useCollection()
+  const profil = useProfil()
+  const nombres = useMemo(() => {
+    const n = Object.fromEntries(TYPES.map((t) => [t, 0])) as Record<TypeOeuvre, number>
+    for (const t of titres) n[t.type]++
+    return n
+  }, [titres])
+  // sur une fiche, on garde allumée la bibliothèque d'où elle vient
+  const typeOuvert = ecran === 'biblio' ? detail : ecran === 'fiche' ? titres.find((t) => t.id === detail)?.type : null
+
+  return (
+    <nav className="barre-cote" aria-label="Menu">
+      <p className="logo"><img src="./icone.svg" alt="" /> Ma Collec'</p>
+      <ul>
+        <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage'} />
+        <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />
+        <Lien adresse="#/calendrier" nom="Calendrier" Icone={CalendarDays} actif={ecran === 'calendrier'} />
+      </ul>
+      <h2 id="menu-biblio">Bibliothèques</h2>
+      <ul aria-labelledby="menu-biblio">
+        {TYPES.map((t) => <Lien key={t} adresse={`#/biblio/${t}`} nom={NOM_TYPE[t].plusieurs} Icone={ICONE_TYPE[t]} type={t} nombre={nombres[t]} actif={typeOuvert === t} />)}
+        <Lien adresse="#/collec" nom="Tout" Icone={LayoutGrid} nombre={titres.length} actif={ecran === 'collec'} />
+      </ul>
+      <div className="barre-bas-cote">
+        <a className="puce-profil" href="#/compte" aria-current={ecran === 'compte' ? 'page' : undefined}>
+          <Avatar profil={profil} taille={34} />
+          <span><b>{profil.pseudo || 'Ton compte'}</b><VoyantSynchro /></span>
+        </a>
+        <a className="rond" href="#/reglages" aria-label="Réglages" aria-current={ecran === 'reglages' ? 'page' : undefined}><Settings aria-hidden="true" /></a>
+      </div>
+    </nav>
+  )
+}
+
+/** Sur iPhone : la barre d'onglets flottante. */
+function BarreBas({ ecran }: { ecran: Ecran }) {
+  const biblio = useBoite(derniereBiblio)
+  const onglets: [string, string, LucideIcon, Ecran[]][] = [
+    ['#/', 'Accueil', House, ['accueil', 'tirage']],
+    [`#/biblio/${biblio}`, 'Étagères', Library, ['biblio', 'collec', 'fiche']],
+    ['#/ajouter', 'Ajouter', Plus, ['ajouter']],
+    ['#/calendrier', 'Calendrier', CalendarDays, ['calendrier']],
+    ['#/compte', 'Compte', CircleUserRound, ['compte', 'reglages']],
+  ]
+  return (
+    <nav className="barre-bas" aria-label="Menu">
+      {onglets.map(([adresse, nom, Icone, ecrans]) => (
+        <a key={nom} href={adresse} aria-current={ecrans.includes(ecran) ? 'page' : undefined}><Icone aria-hidden="true" /><span>{nom}</span></a>
+      ))}
+    </nav>
+  )
+}
+
+function VoyantSynchro() {
+  const etat = useBoite(etatSynchro)
+  if (etat.phase === 'eteinte') return <i>Sur cet appareil</i>
+  const [Icone, texte] = { ok: [RefreshCw, 'Synchronisé'], encours: [RefreshCw, 'Synchro…'], attente: [RefreshCw, 'En attente de réseau'], erreur: [TriangleAlert, 'Synchro en panne'] }[etat.phase] as [LucideIcon, string]
+  return <i className={`voyant ${etat.phase}`}><Icone aria-hidden="true" />{texte}</i>
+}
+
+function useApparence() {
   const choix = useReglage('theme') ?? 'sombre'
+  const accent = useReglage('accent') ?? 'bleu'
+  useEffect(() => { document.documentElement.dataset.accent = accent }, [accent])
   useEffect(() => {
     const clairSysteme = matchMedia('(prefers-color-scheme: light)')
     const appliquer = () => {
       const theme = choix === 'auto' ? (clairSysteme.matches ? 'clair' : 'sombre') : choix
       document.documentElement.dataset.theme = theme
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'clair' ? '#bcd6d2' : '#08262e')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'clair' ? '#f5f5f7' : '#0d0d0f')
       // la barre de titre de la fenêtre suit aussi
       if (dansTauri) void import('@tauri-apps/api/window').then((w) => w.getCurrentWindow().setTheme(theme === 'clair' ? 'light' : 'dark')).catch(() => {})
     }
@@ -91,12 +159,13 @@ function useTheme() {
   }, [choix])
 }
 
-/** Sur PC : « / » ouvre la recherche. */
+/** Sur PC : « / » ou Ctrl+K ouvre la recherche. */
 function useRaccourcis() {
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       const ici = e.target as HTMLElement
-      if (e.key !== '/' || ici.closest('input, textarea, select') || document.querySelector('dialog[open]')) return
+      const raccourci = (e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !ici.closest('input, textarea, select'))
+      if (!raccourci || document.querySelector('dialog[open], .menu-voile')) return
       e.preventDefault()
       aller('#/ajouter')
       requestAnimationFrame(() => document.getElementById('ajouter-recherche')?.focus())

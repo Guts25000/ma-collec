@@ -1,0 +1,129 @@
+/* Le meuble. Les textures de bois sont calculées (cernes, fibres, pores) puis éclairées ici :
+   un ruban de lumière sous chaque planche, le fond qui s'assombrit vers le bas, l'ombre des arêtes. */
+
+.meuble {
+  --bois: url('../bois/noyer.webp'); --bois-v: url('../bois/noyer-v.webp');
+  --voile: rgb(12 8 5 / 0.5);        /* le fond est toujours plus sombre que les planches */
+  --creux: 0 0 0;                    /* couleur des ombres */
+  --gravure: rgb(255 241 222 / 0.94);
+  --gravure-ombre: 0 -1px 0 rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.1);
+  --eclat: 255 240 220;              /* reflet sur les arêtes */
+  position: relative; border-radius: 20px; padding: 0 16px; isolation: isolate; overflow: clip; overflow-clip-margin: 60px;
+  background: var(--bois) 0 -380px / 1600px;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1), inset 0 1.5px 0 rgb(var(--eclat) / 0.3), inset 0 -2px 4px rgb(0 0 0 / 0.4), 0 2px 4px rgb(0 0 0 / 0.3), 0 34px 70px -24px rgb(0 0 0 / 0.65);
+}
+.matiere-noyer { --bois: url('../bois/noyer.webp'); }
+.matiere-merisier { --bois: url('../bois/merisier.webp'); --bois-v: url('../bois/merisier-v.webp'); --voile: rgb(38 13 5 / 0.46); }
+.matiere-ebene { --bois: url('../bois/ebene.webp'); --bois-v: url('../bois/ebene-v.webp'); --voile: rgb(4 4 7 / 0.34); --gravure: rgb(236 238 246 / 0.9); --eclat: 214 222 245; }
+.matiere-chene { --bois: url('../bois/chene.webp'); --bois-v: url('../bois/chene-v.webp'); --voile: rgb(74 45 16 / 0.34); --creux: 46 26 8; --gravure: rgb(66 40 14 / 0.94); --gravure-ombre: 0 1px 0 rgb(255 246 226 / 0.55); --eclat: 255 250 238; }
+.matiere-frene { --bois: url('../bois/frene.webp'); --bois-v: url('../bois/frene-v.webp'); --voile: rgb(96 84 68 / 0.26); --creux: 52 44 34; --gravure: rgb(74 64 50 / 0.95); --gravure-ombre: 0 1px 0 rgb(255 255 255 / 0.75); --eclat: 255 255 255; }
+
+.corniche { height: 16px; }
+.etageres { position: relative; }
+.etagere { position: absolute; left: 0; top: 0; transition: transform 0.42s var(--glisse); }
+/* les planches verticales : le fil du bois monte */
+.montant { position: absolute; width: 16px; top: 16px; bottom: 0; background: linear-gradient(90deg, rgb(var(--eclat) / 0.26), rgb(var(--eclat) / 0.05) 18%, transparent 55%, rgb(var(--creux) / 0.28)), var(--bois-v) 50% 0 / 60px auto; }
+.montant.gauche { left: 0; border-bottom-left-radius: 20px; }
+.montant.droite { right: 0; border-bottom-right-radius: 20px; background-position: 0 0, 20px -300px; }
+.montant.milieu { left: -16px; top: 0; bottom: -12px; background-position: 0 0, 40px -140px; box-shadow: 0 0 8px rgb(var(--creux) / 0.55); }
+.rangee-bois { position: absolute; inset: 0 0 auto; }
+.niche { transition: height 0.3s var(--glisse); }
+
+.niche {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgb(var(--lampe) / calc(0.4 * var(--allumee))), rgb(var(--lampe) / calc(0.17 * var(--allumee))) 20%, rgb(var(--creux) / 0.14) 56%, rgb(var(--creux) / 0.5)),
+    linear-gradient(90deg, rgb(var(--creux) / 0.55), transparent 7%, transparent 93%, rgb(var(--creux) / 0.55)),
+    linear-gradient(var(--voile), var(--voile)),
+    var(--bois) var(--x, 0) var(--fil) / 1500px;
+  box-shadow: inset 0 7px 9px -3px rgb(var(--creux) / 0.75), inset 0 26px 26px -20px rgb(var(--creux) / 0.4);
+}
+/* le ruban de lumière sous la planche du dessus */
+.niche::before {
+  content: ''; position: absolute; inset: 0 2.5% auto; height: 3px; border-radius: 3px; opacity: var(--allumee);
+  background: linear-gradient(90deg, transparent, rgb(var(--lampe)) 6%, rgb(var(--lampe)) 94%, transparent);
+  filter: blur(0.8px); box-shadow: 0 0 20px 4px rgb(var(--lampe) / 0.42);
+}
+
+.planche { --g: 16px; --d: 16px; position: relative; margin: 0 calc(var(--d) * -1) 0 calc(var(--g) * -1); }
+/* la planche d'une étagère partagée s'arrête au milieu du montant */
+.suivante .planche { --g: 8px; }
+.etagere:has(+ .suivante) .planche { --d: 8px; }
+.planche-dessus {
+  position: absolute; inset: 0 var(--d) auto var(--g); height: 12px;
+  background: linear-gradient(180deg, rgb(var(--creux) / 0.6), rgb(var(--eclat) / 0.08) 65%, rgb(var(--eclat) / 0.32)), var(--bois) var(--x, 0) calc(var(--fil) - 200px) / 1500px 320px;
+}
+.planche-chant {
+  position: absolute; inset: 12px 0 0; border-radius: 2px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 calc(var(--cote) + 6px);
+  background: linear-gradient(180deg, rgb(var(--eclat) / 0.42), rgb(var(--eclat) / 0.1) 2px, transparent 40%, rgb(var(--creux) / 0.26)), var(--bois) var(--x, 0) calc(var(--fil) - 60px) / 1500px;
+  box-shadow: 0 1px 0 rgb(var(--creux) / 0.6), 0 12px 18px -4px rgb(var(--creux) / 0.62);
+  color: var(--gravure); text-shadow: var(--gravure-ombre); font-size: 14px; letter-spacing: -0.008em;
+}
+.nom { font-weight: 640; padding: 4px 8px; margin-left: -8px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; text-shadow: inherit; cursor: text; }
+.nom:hover { background: rgb(var(--eclat) / 0.12); }
+.nom i { font-style: normal; font-weight: 460; opacity: 0.6; margin-left: 8px; font-variant-numeric: tabular-nums; }
+.nom-suite { opacity: 0.45; font-weight: 500; padding: 4px 0; }
+input.nom-champ:not([type='radio']) { width: 230px; min-height: 26px; height: 26px; padding: 0 8px; margin-left: -8px; border-radius: 8px; font-weight: 640; color: inherit; background: rgb(var(--eclat) / 0.22); text-shadow: inherit; }
+.plaque { flex: 1; text-align: right; font-weight: 560; opacity: 0; transition: opacity 0.25s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plaque.visible { opacity: 0.95; }
+.plaque i { font-style: normal; font-weight: 440; opacity: 0.65; margin-left: 10px; font-variant-numeric: tabular-nums; white-space: pre; }
+.planche-menu { display: grid; place-items: center; width: 30px; height: 26px; border-radius: 8px; opacity: 0.55; flex: none; color: inherit; }
+.planche-menu:hover { opacity: 1; background: rgb(var(--eclat) / 0.14); }
+.planche-menu svg.lucide { filter: drop-shadow(0 1px 0 rgb(var(--eclat) / 0.15)); }
+
+.livres { position: absolute; inset: 0; pointer-events: none; }
+.place { position: absolute; left: 0; top: 0; transform-origin: 0 100%; transition: transform 0.42s var(--glisse), opacity 0.3s, filter 0.3s; pointer-events: auto; touch-action: pan-y; }
+.place > a { display: block; width: 100%; height: 100%; -webkit-user-drag: none; }
+.place > a:focus-visible { outline: 0; }
+/* la souris ne sent que la tranche, à sa place : passer d'un livre à l'autre reste fluide */
+.place .livre { pointer-events: none; }
+.place:has(.pret) { z-index: 20; }
+.place.survolee, .place:has(.sorti) { z-index: 30; }
+.place:has(.ouvre) { z-index: 40; }
+.place:has(.de-face) { transition: transform 0.42s var(--glisse), opacity 0.3s, filter 0.3s; }
+.place .de-face.livre { transition: transform 0.45s var(--ressort); transform-origin: 50% 100%; }
+.place.survolee .de-face.livre { transform: translateY(-6px) scale(1.045); }
+.place:has(.de-face.ouvre) .de-face.livre { transform: translateY(-14px) scale(1.16); transition-duration: 0.3s; }
+.estompee { opacity: 0.16; filter: grayscale(1); }
+.abandonnee .dos, .abandonnee .couverture { filter: saturate(0.35) brightness(0.82); }
+
+.avancement {
+  position: absolute; left: 5px; right: 5px; bottom: 6px; z-index: 2; display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 3px 2px 10px; border-radius: 99px; color: #fff; font-size: 11.5px; font-weight: 620; letter-spacing: -0.01em;
+  background: rgb(20 20 24 / 0.58); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.28); transition: transform 0.45s var(--ressort);
+}
+.place.survolee .avancement { transform: translateY(-6px); }
+.avancement span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.avancement button { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: rgb(255 255 255 / 0.22); flex: none; transition: background 0.15s, scale 0.2s; }
+.avancement button:hover { background: rgb(255 255 255 / 0.4); }
+.avancement button:active { scale: 0.88; }
+.avancement button svg.lucide { width: 14px; height: 14px; stroke-width: 2.6; }
+
+.etagere-vide { position: absolute; inset: 0 0 auto; display: grid; place-items: center; color: rgb(var(--lampe) / 0.62); font-weight: 520; font-size: 14px; text-shadow: 0 1px 2px rgb(var(--creux) / 0.5); pointer-events: none; }
+.matiere-chene .etagere-vide, .matiere-frene .etagere-vide { color: var(--gravure); opacity: 0.6; text-shadow: none; }
+.trou { position: absolute; left: 0; top: 0; border-radius: 4px; background: rgb(var(--lampe) / 0.16); box-shadow: inset 0 0 0 1.5px rgb(var(--lampe) / 0.55), 0 0 24px rgb(var(--lampe) / 0.25); transition: transform 0.2s var(--glisse); }
+
+.livre-en-main { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; filter: drop-shadow(0 26px 26px rgb(0 0 0 / 0.5)); }
+.en-train-de-ranger, .en-train-de-ranger * { cursor: grabbing !important; }
+
+.socle { display: flex; justify-content: center; padding: 14px 0 16px; margin: 0; background: linear-gradient(180deg, rgb(var(--creux) / 0.4), rgb(var(--creux) / 0.12) 50%); }
+.ajouter-etagere { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 15px; border-radius: 99px; color: var(--gravure); font-size: 14px; font-weight: 560; background: rgb(var(--eclat) / 0.1); box-shadow: inset 0 0.5px 0 rgb(var(--eclat) / 0.25), inset 0 0 0 0.5px rgb(var(--eclat) / 0.14); transition: background 0.15s; }
+.ajouter-etagere:hover { background: rgb(var(--eclat) / 0.2); }
+.ajouter-etagere svg.lucide { width: 16px; height: 16px; }
+
+.petit > .montant { display: none; }
+.meuble.petit { border-radius: 0; padding: 0; margin: 0 calc(var(--marge) * -1); }
+.petit .planche { --g: 0px; --d: 0px; }
+.petit .socle { margin: 0; border-radius: 0; }
+.petit .corniche { height: 10px; }
+.petit .plaque { display: none; }
+.petit .planche-chant { padding-right: 6px; justify-content: space-between; }
+.petit .nom { max-width: 80%; }
+
+/* ——— objets déco ——— */
+.deco { position: absolute; z-index: 1; transition: opacity 0.3s, transform 0.45s var(--ressort), left 0.42s var(--glisse); transform-origin: 50% 100%; border-radius: 8px; }
+.deco svg { display: block; overflow: visible; position: relative; filter: drop-shadow(0 3px 5px rgb(var(--creux) / 0.35)); }
+.deco::before { content: ''; position: absolute; left: -7%; right: -12%; bottom: -5px; height: 13px; background: radial-gradient(closest-side, rgb(var(--creux) / 0.6), transparent); }
+.deco.pendu { transform-origin: 50% 0; }
+.deco.pendu::before { display: none; }
+.deco.cachee { opacity: 0; pointer-events: none; }
+@media (hover: hover) { .deco:hover { transform: scale(1.04); } .deco.pendu:hover { transform: rotate(4deg); } }

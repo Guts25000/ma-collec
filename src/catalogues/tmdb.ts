@@ -2,12 +2,12 @@
  * TMDB : la meilleure source pour les films et les séries, en français et en haute définition.
  * Il faut une clé gratuite (à coller dans les réglages). Sans clé, l'appli utilise Wikipédia et TVmaze.
  */
-import type { Titre } from '../modele'
+import type { Role, Titre } from '../modele'
 import { classer, resultat, type Resultat } from './commun'
 import { adresse, json } from './http'
 
 const API = 'https://api.themoviedb.org/3'
-const image = (chemin: string | null | undefined, taille: 'w342' | 'w780') =>
+const image = (chemin: string | null | undefined, taille: 'w185' | 'w342' | 'w500' | 'w780' | 'w1280') =>
   chemin ? `https://image.tmdb.org/t/p/${taille}${chemin}` : null
 
 /** TMDB donne deux sortes de clés : une courte (paramètre api_key) et un long jeton (en-tête Authorization). */
@@ -86,6 +86,34 @@ export async function detailsTmdb(cle: string, type: 'film' | 'serie', id: strin
     auteur: d.created_by?.[0]?.name ?? null,
     saisons: saisons?.length ? saisons : null,
   }
+}
+
+interface ImagesTmdb { logos: { file_path: string }[]; posters: { file_path: string }[]; backdrops: { file_path: string }[] }
+interface ActeurTmdb { name: string; character?: string; roles?: { character: string }[]; profile_path: string | null }
+
+/** Acteurs avec photo, vrai logo du film et grande image de fond. */
+export async function habillageTmdb(cle: string, type: 'film' | 'serie', id: string, signal?: AbortSignal): Promise<Partial<Titre>> {
+  const casting = type === 'film' ? 'credits' : 'aggregate_credits'
+  const d = await appel<{ backdrop_path: string | null; images: ImagesTmdb } & Record<'credits' | 'aggregate_credits', { cast: ActeurTmdb[] } | undefined>>(
+    cle, `/${type === 'film' ? 'movie' : 'tv'}/${id}`, { append_to_response: `${casting},images`, include_image_language: 'fr,en,null' }, signal,
+  )
+  return {
+    distribution: (d[casting]?.cast ?? []).slice(0, 24).map((a): Role => ({
+      personnage: (a.character ?? a.roles?.[0]?.character)?.replace(/\s*\(voice\)/i, '') || null,
+      image: null,
+      acteur: a.name,
+      photo: image(a.profile_path, 'w185'),
+      vf: null,
+    })),
+    distribution_source: 'TMDB',
+    logo: image(d.images.logos.find((l) => l.file_path.endsWith('.png'))?.file_path, 'w500'),
+    fond: image(d.backdrop_path, 'w1280'),
+  }
+}
+
+export async function alternativesTmdb(cle: string, type: 'film' | 'serie', id: string, signal?: AbortSignal): Promise<string[]> {
+  const d = await appel<ImagesTmdb>(cle, `/${type === 'film' ? 'movie' : 'tv'}/${id}/images`, { include_image_language: 'fr,en,null' }, signal)
+  return d.posters.slice(0, 24).map((p) => image(p.file_path, 'w780')!)
 }
 
 /** Vérifie une clé collée dans les réglages. */

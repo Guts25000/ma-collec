@@ -8,6 +8,8 @@
 export const dansTauri = '__TAURI_INTERNALS__' in globalThis
 
 const PAR_LA_FENETRE = /^https:\/\/(fr|en)\.wikipedia\.org\//
+/** Wikipédia et les autres demandent un contact dans le nom du programme : c'est la page du projet. */
+const PROGRAMME = 'MaCollec/2.0 (https://github.com/Guts25000/ma-collec)'
 
 export class ErreurReseau extends Error {
   statut: number
@@ -32,7 +34,7 @@ export async function requete(url: string, options: Options = {}): Promise<Respo
         ...init,
         signal: coupure,
         connectTimeout: delai,
-        headers: { 'User-Agent': 'MaCollec/1.0 (application personnelle, non commerciale)', ...init.headers },
+        headers: { 'User-Agent': PROGRAMME, ...init.headers },
       })
     }
     const adresse = import.meta.env.DEV ? `/relais?url=${encodeURIComponent(url)}` : url

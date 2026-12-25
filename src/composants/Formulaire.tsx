@@ -3,7 +3,7 @@ import { ImagePlus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { NOM_TYPE, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { imageVersAffiche } from './actions'
-import { Affiche } from './objets'
+import { Affiche } from './Vignette'
 
 export type Saisie = Pick<Titre, 'type' | 'titre' | 'date_sortie' | 'auteur' | 'genres' | 'resume' | 'affiche'>
 
@@ -49,7 +49,7 @@ export function Formulaire({ depart, bouton, valider, annuler }: { depart: Saisi
   return (
     <form className="formulaire" onSubmit={envoyer} noValidate>
       <div className="formulaire-affiche">
-        <Affiche t={{ ...s, titre: s.titre || 'Titre', couleurs: null }} grande />
+        <Affiche t={{ ...s, titre: s.titre || 'Titre', couleurs: null }} />
         <label className="bouton">
           <ImagePlus aria-hidden="true" /> Choisir une image
           <input id="saisie-image" type="file" accept="image/*" onChange={(e) => void choisirImage(e.target.files?.[0])} />

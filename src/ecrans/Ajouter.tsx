@@ -2,13 +2,16 @@
 import { ArrowLeft, Check, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { chercher, completer, type Resultat } from '../catalogues'
-import { ouvrirLien } from '../composants/actions'
 import { annoncer } from '../composants/annonces'
 import { ChoixStatut } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
 import { Defilant } from '../composants/Defilant'
 import { Formulaire } from '../composants/Formulaire'
-import { Affiche, Boitier, decor } from '../composants/objets'
+import { GrandLivre } from '../composants/livre/GrandLivre'
+import { Page } from '../composants/Page'
+import { Resume } from '../composants/Resume'
+import { teinteFiche } from '../composants/teintes'
+import { Affiche } from '../composants/Vignette'
 import { ajouter, modifier, reglages, supprimer, trouver, trouverSemblable, useCollection, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { NOM_STATUT, NOM_TYPE, nouveauTitre, presentation, TYPES, type Statut, type Titre, type TypeOeuvre } from '../modele'
@@ -16,7 +19,7 @@ import { aller, retour } from '../route'
 
 /** gardés en mémoire pour retrouver sa recherche en revenant d'une fiche */
 const saisie = boite('')
-const filtreType = boite<TypeOeuvre | null>(null)
+export const filtreType = boite<TypeOeuvre | null>(null)
 const choisi = boite<Resultat | null>(null)
 
 export function Ajouter({ detail }: { detail: string }) {
@@ -33,8 +36,7 @@ export function Ajouter({ detail }: { detail: string }) {
   if (detail === 'main') return <AjoutALaMain />
 
   return (
-    <div className="page ajouter">
-      <h1 className="invisible">Ajouter un titre</h1>
+    <Page titre="Ajouter" className="ajouter">
       <div className="ajouter-tete">
         <label className="champ-recherche grand">
           <Search aria-hidden="true" />
@@ -62,7 +64,7 @@ export function Ajouter({ detail }: { detail: string }) {
       </div>
 
       {cherche.length < 2 ? (
-        <p className="ajouter-aide">Tape un nom&nbsp;: les cinq catalogues sont fouillés en même temps.</p>
+        <p className="ajouter-aide doux">Tape un nom&nbsp;: films, séries, jeux, mangas et animés sont fouillés en même temps.</p>
       ) : (
         <Resultats key={type ?? 'tout'} recherche={cherche} types={type ? [type] : TYPES} />
       )}
@@ -72,7 +74,7 @@ export function Ajouter({ detail }: { detail: string }) {
       </p>
 
       {detail === 'apercu' && apercu && <Apercu r={apercu} />}
-    </div>
+    </Page>
   )
 }
 
@@ -134,7 +136,7 @@ function Resultats({ recherche, types }: { recherche: string; types: TypeOeuvre[
   )
 }
 
-const Fantomes = () => <>{Array.from({ length: 6 }, (_, i) => <div key={i} className="vignette fantome"><span className="vignette-image" /></div>)}</>
+const Fantomes = () => <>{Array.from({ length: 7 }, (_, i) => <div key={i} className="vignette"><span className="affiche fantome" /></div>)}</>
 
 function Carte({ r }: { r: Resultat }) {
   const present = trouverSemblable(useCollection(), r)
@@ -146,11 +148,11 @@ function Carte({ r }: { r: Resultat }) {
   }
   return (
     <div className="vignette resultat">
-      <button className="vignette-image" onClick={ouvrir} aria-label={`${r.titre}${r.annee ? `, ${r.annee}` : ''}`}><Affiche t={visuel} /></button>
+      <button className="vignette-bouton" onClick={ouvrir} aria-label={`${r.titre}${r.annee ? `, ${r.annee}` : ''}`}><Affiche t={visuel} /></button>
       {present ? (
-        <span className="rond present" title={`Déjà dans ta collec'\u00a0: ${NOM_STATUT[present.statut]}`}><Check aria-hidden="true" /></span>
+        <span className="rond verre present" title={`Déjà dans ta collec'\u00a0: ${NOM_STATUT[present.statut]}`}><Check aria-hidden="true" /></span>
       ) : (
-        <button className="rond" onClick={() => void ajouterVite(r)} aria-label={`Ajouter ${r.titre} à faire`} title="Ajouter à faire"><Plus aria-hidden="true" /></button>
+        <button className="rond verre" onClick={() => void ajouterVite(r)} aria-label={`Ajouter ${r.titre} à faire`} title="Ajouter à faire"><Plus aria-hidden="true" /></button>
       )}
       <span className="vignette-titre">{r.titre}</span>
       <span className="vignette-info">{[r.annee, r.precision].filter(Boolean).join(', ')}</span>
@@ -206,11 +208,11 @@ function Apercu({ r }: { r: Resultat }) {
   }
 
   return (
-    <dialog ref={boite} className="apercu" style={decor(t)} onCancel={(e) => { e.preventDefault(); retour('#/ajouter') }}
+    <dialog ref={boite} className="apercu" style={teinteFiche(t)} onCancel={(e) => { e.preventDefault(); retour('#/ajouter') }}
       onClick={(e) => { if (e.target === e.currentTarget) retour('#/ajouter') }}>
       <div className="apercu-contenu">
-        <button className="rond fermer" onClick={() => retour('#/ajouter')} aria-label="Fermer"><X /></button>
-        <Boitier key={r.cle} t={{ ...t, affiche: r.affiche }} />
+        <button className="rond verre fermer" onClick={() => retour('#/ajouter')} aria-label="Fermer"><X aria-hidden="true" /></button>
+        <div className="apercu-livre"><GrandLivre key={r.cle} t={{ ...t, affiche: r.affiche }} hauteur={286} /></div>
         <div className="apercu-texte">
           <h2>{t.titre}</h2>
           <p className="apercu-info">{presentation(t)}</p>
@@ -223,25 +225,10 @@ function Apercu({ r }: { r: Resultat }) {
   )
 }
 
-export function Resume({ t, court }: { t: Titre; court?: boolean }) {
-  return (
-    <div className={`resume ${court ? 'court' : ''}`}>
-      {t.resume!.split('\n').map((p, i) => <p key={i}>{p}</p>)}
-      {t.resume_source && (
-        <p className="doux">
-          Source&nbsp;: {t.lien ? <a className="lien" href={t.lien} onClick={(e) => { e.preventDefault(); void ouvrirLien(t.lien!) }}>{t.resume_source}</a> : t.resume_source}
-        </p>
-      )}
-    </div>
-  )
-}
-
 function AjoutALaMain() {
   const type = filtreType.lire() ?? 'film'
   return (
-    <div className="page">
-      <button className="retour" onClick={() => retour('#/ajouter')}><ArrowLeft aria-hidden="true" /> Retour à la recherche</button>
-      <h1>Ajouter à la main</h1>
+    <Page titre="Ajouter à la main" avant={<button className="rond" aria-label="Retour à la recherche" onClick={() => retour('#/ajouter')}><ArrowLeft aria-hidden="true" /></button>}>
       <Formulaire
         depart={{ type, titre: saisie.lire().trim(), date_sortie: null, auteur: null, genres: [], resume: null, affiche: null }}
         bouton="Ajouter"
@@ -253,6 +240,6 @@ function AjoutALaMain() {
           aller(`#/fiche/${t.id}`, true)
         })()}
       />
-    </div>
+    </Page>
   )
 }

@@ -6,7 +6,9 @@
  *   3. on envoie ce qui a changé ici.
  */
 import { boite } from '../donnees/etat'
-import { changerReglage, quandCaChange, recevoir, reglages, stockage, tousLesTitres } from '../donnees/collection'
+import type { Objet, Table } from '../donnees/stockage'
+import type { Titre } from '../modele'
+import { changerReglage, quandCaChange, recevoir, recevoirObjets, reglages, stockage, tousLesObjets, tousLesTitres } from '../donnees/collection'
 import { fusionner } from './fusion'
 import { ErreurSynchro, Supabase, type Session } from './supabase'
 
@@ -103,6 +105,7 @@ async function unPassage() {
   for (let suite = true; suite; ) {
     const paquet = await avecAcces(supabase, (acces) => supabase.recevoir(acces, depuis))
     await recevoir(fusionner(tousLesTitres(), paquet.titres), false)
+    await recevoirObjets(fusionner(tousLesObjets(), paquet.objets), false)
     if (paquet.jusqua) {
       depuis = paquet.jusqua
       await changerReglage('synchro_repere', paquet.jusqua)
@@ -111,11 +114,13 @@ async function unPassage() {
   }
 
   // 3. envoyer, par paquets
-  const aEnvoyer = await stockage.aEnvoyer()
-  for (let i = 0; i < aEnvoyer.length; i += 100) {
-    const paquet = aEnvoyer.slice(i, i + 100)
-    await avecAcces(supabase, (acces) => supabase.envoyer(acces, paquet))
-    await stockage.marquerEnvoyes(paquet)
+  for (const table of [stockage.titres, stockage.objets] as Table<Titre | Objet>[]) {
+    const aEnvoyer = await table.aEnvoyer()
+    for (let i = 0; i < aEnvoyer.length; i += 50) {
+      const paquet = aEnvoyer.slice(i, i + 50)
+      await avecAcces(supabase, (acces) => supabase.envoyer(acces, paquet))
+      await table.marquerEnvoyes(paquet)
+    }
   }
   await changerReglage('synchro_derniere', new Date().toISOString())
 }

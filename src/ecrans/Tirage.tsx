@@ -1,7 +1,8 @@
 /** « Je sais pas quoi lancer » : l'appli choisit pour toi dans la liste « À faire ». */
 import { Dices, Play, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Boitier, decor } from '../composants/objets'
+import { GrandLivre } from '../composants/livre/GrandLivre'
+import { teinteFiche } from '../composants/teintes'
 import { modifier, useCollection } from '../donnees/collection'
 import { NOM_TYPE, presentation, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { aller, retour } from '../route'
@@ -36,23 +37,21 @@ export function Tirage() {
   if (!tire) return <div className="page"><div className="rien"><p>Ta liste « À faire » est vide.</p><a className="bouton fort" href="#/ajouter">Ajouter un titre</a></div></div>
 
   return (
-    <div className="tirage" style={decor(tire)}>
-      <button className="rond fermer" onClick={() => retour('#/')} aria-label="Fermer"><X /></button>
+    <div className="tirage" style={teinteFiche(tire)}>
+      <button className="rond verre fermer" onClick={() => retour('#/')} aria-label="Fermer"><X aria-hidden="true" /></button>
       {presents.length > 1 && (
         <div className="puces" role="group" aria-label="Piocher dans">
           <button className="puce" aria-pressed={!type} onClick={() => setType(null)}><span>Tout</span></button>
-          {presents.map((x) => (
-            <button key={x} className="puce" data-type={x} aria-pressed={type === x} onClick={() => setType(x)}><span>{NOM_TYPE[x].plusieurs}</span></button>
-          ))}
+          {presents.map((x) => <button key={x} className="puce" data-type={x} aria-pressed={type === x} onClick={() => setType(x)}><span>{NOM_TYPE[x].plusieurs}</span></button>)}
         </div>
       )}
-      <Boitier key={`${tire.id}-${tour}`} t={tire} />
+      <div className="tirage-livre" key={`${tire.id}-${tour}`}><GrandLivre t={tire} hauteur={340} /></div>
       <div className="tirage-texte" aria-live="polite">
         <h1>{tire.titre}</h1>
         <p>{presentation(tire)}</p>
         <div className="boutons">
-          <button className="bouton fort" onClick={() => void lancer(tire)}><Play aria-hidden="true" /> On lance ça</button>
-          <button className="bouton" onClick={() => { setVus((v) => [...v, tire.id]); setTour((n) => n + 1) }}><Dices aria-hidden="true" /> Un autre</button>
+          <button className="bouton fort grand" onClick={() => void lancer(tire)}><Play aria-hidden="true" /> On lance ça</button>
+          <button className="bouton verre grand" onClick={() => { setVus((v) => [...v, tire.id]); setTour((n) => n + 1) }}><Dices aria-hidden="true" /> Un autre</button>
         </div>
       </div>
     </div>

@@ -2,7 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { pertinence } from '../src/catalogues/commun'
 import { choisirPage, dateFrancaise, lirePage, paragrapheHistoire, raccourcir } from '../src/catalogues/wikipedia'
-import { avancer, cote, estAuBout, identifiant, nouveauTitre, presentation, verifierTitre } from '../src/modele'
+import { lireDistributionFilm, lireDistributionJeu, lireRolesEntreParentheses, nomDuPersonnage } from '../src/catalogues/distribution'
+import { casiers, disposer, indexSous } from '../src/composants/disposition'
+import { appliquer } from '../src/donnees/collection'
+import { verifierObjet } from '../src/donnees/sauvegarde'
+import { avancer, estAuBout, identifiant, nouveauTitre, presentation, verifierTitre, type Titre } from '../src/modele'
+import { contenuDesEtageres, etageresDe, idEtagereDeStatut, rangsPourPoser, TRIS } from '../src/rangement'
 import { fusionner } from '../src/synchro/fusion'
 
 const serie = (plus = {}) => nouveauTitre({ type: 'serie', titre: 'Test', saisons: [6, 13], saison: 1, progression: 0, ...plus })
@@ -41,16 +46,14 @@ describe('fusion (synchro)', () => {
     expect(fusionner([recent], [recent])).toEqual([])
     expect(fusionner([], [vieux])).toEqual([vieux])
   })
+  it("garde l'activité des deux appareils", () => {
+    const vieux: Titre = { ...t('2026-12-01T10:00:00.000Z', 3), historique: [{ le: '2026-12-01T10:00:00.000Z', quoi: 'debut' }] }
+    const recent: Titre = { ...t('2026-12-02T10:00:00.000Z', 9), historique: [{ le: '2026-12-02T10:00:00.000Z', quoi: 'fin' }] }
+    expect(fusionner([vieux], [recent])[0]).toMatchObject({ note: 9, historique: [{ quoi: 'debut' }, { quoi: 'fin' }] })
+  })
 })
 
 describe('étiquettes et phrases', () => {
-  it('fabrique la cote sans l’article', () => {
-    expect(cote('The Witcher 3')).toBe('WIT')
-    expect(cote("L'Attaque des Titans")).toBe('ATT')
-    expect(cote('Édith')).toBe('EDI')
-    expect(cote('進撃の巨人')).toBe('進撃の')
-    expect(cote('1917')).toBe('191')
-  })
   it('présente un titre en français', () => {
     const p = (x: Parameters<typeof nouveauTitre>[0]) => presentation(nouveauTitre(x)).replace(/\u00a0/g, ' ')
     expect(p({ type: 'film', titre: 'x', auteur: 'Christopher Nolan', date_sortie: '2014-11-05', duree: 169 })).toBe('Film de Christopher Nolan, sorti en 2014. 2 h 49.')
@@ -96,5 +99,95 @@ describe('recherche et sécurité', () => {
     expect('inconnu' in t).toBe(false)
     expect(verifierTitre({ type: 'livre', titre: 'A' })).toBeNull()
     expect(verifierTitre(null)).toBeNull()
+  })
+})
+
+describe('rangement des étagères', () => {
+  const film = (titre: string, plus: Partial<Titre> = {}) => nouveauTitre({ type: 'film', titre, source_api: 's', id_api: titre, ...plus })
+  it('range tout seul selon le statut, ou à la main sur une étagère créée', () => {
+    const perso = { id: 'e1', sorte: 'etagere' as const, donnees: { type: 'film', nom: 'Coups de cœur', rang: 'a0V' }, modifie_le: '2026-12-01T00:00:00.000Z', supprime: false }
+    const etageres = etageresDe('film', [perso])
+    expect(etageres.map((e) => e.nom)).toEqual(['En cours', 'Coups de cœur', 'À faire', 'Finis', 'Abandonnés'])
+    const c = contenuDesEtageres(etageres, [film('A'), film('B', { statut: 'fini' }), film('C', { statut: 'fini', etagere: 'e1' }), film('D', { etagere: 'disparue' })])
+    expect(c.get('e1')!.map((t) => t.titre)).toEqual(['C'])
+    expect(c.get(idEtagereDeStatut('film', 'fini'))!.map((t) => t.titre)).toEqual(['B'])
+    expect(c.get(idEtagereDeStatut('film', 'a_faire'))!.map((t) => t.titre).sort()).toEqual(['A', 'D'])
+  })
+  it('accorde les étagères des séries', () => {
+    expect(etageresDe('serie', []).map((e) => e.nom)).toEqual(['En cours', 'À faire', 'Finies', 'Abandonnées'])
+  })
+  it('ne change que le livre posé quand les voisins ont déjà une place', () => {
+    const voisins = [{ id: 'a', rang: 'a0' }, { id: 'b', rang: 'a1' }]
+    const r = rangsPourPoser(voisins, 'x', 1)
+    expect(r.size).toBe(1)
+    expect(r.get('x')! > 'a0' && r.get('x')! < 'a1').toBe(true)
+  })
+  it("numérote tout le monde la première fois, et s'en sort avec deux places identiques", () => {
+    const ordre = (r: Map<string, string>) => [...r].sort((a, b) => (a[1] < b[1] ? -1 : 1)).map(([id]) => id).join('')
+    expect(ordre(rangsPourPoser([{ id: 'a', rang: null }, { id: 'b', rang: null }], 'x', 1))).toBe('axb')
+    expect(ordre(rangsPourPoser([{ id: 'a', rang: 'a0' }, { id: 'b', rang: 'a0' }], 'x', 1))).toBe('axb')
+  })
+  it('trie par titre sans tenir compte de l’article', () => {
+    expect([film('Whiplash'), film('Le Parrain'), film('Alien 10'), film('Alien 2')].sort(TRIS.titre.comparer).map((t) => t.titre)).toEqual(['Alien 2', 'Alien 10', 'Le Parrain', 'Whiplash'])
+  })
+  it('passe à la rangée du dessous quand la planche est pleine', () => {
+    const livres = Array.from({ length: 5 }, (_, i) => ({ id: String(i), l: 40, h: 200, face: false }))
+    const d = disposer(livres, 130)
+    expect(d.places.map((p) => p.rang)).toEqual([0, 0, 0, 1, 1])
+    expect(d.rangees).toBe(2)
+    expect(indexSous(d.places, 5, 1)).toBe(3)
+    expect(disposer(livres.slice(0, 2), 130, { index: 1, livre: livres[4] }).trou).toMatchObject({ rang: 0, x: 41.5 })
+  })
+  it('met deux petites étagères côte à côte, et une grande toute seule', () => {
+    const c = casiers([300, 300, 800], 1000, 16, 2)
+    expect(c.map((x) => x.ligne)).toEqual([0, 0, 1])
+    expect(c[0].l + c[1].l + 16).toBe(1000)
+    expect(c[1].x).toBe(c[0].l + 16)
+    expect(c[2]).toEqual({ ligne: 1, x: 0, l: 1000 })
+  })
+})
+
+describe('ce qui découle d’un changement', () => {
+  const jour = (n: number) => `2026-12-${String(n).padStart(2, '0')}T20:00:00.000Z`
+  const jeu = nouveauTitre({ type: 'jeu', titre: 'x' })
+  it('retient les dates de début et de fin', () => {
+    const commence = appliquer(jeu, { statut: 'en_cours' }, jour(1))
+    expect(commence).toMatchObject({ commence_le: jour(1), fini_le: null })
+    const fini = appliquer(commence, { statut: 'fini' }, jour(9))
+    expect(fini).toMatchObject({ commence_le: jour(1), fini_le: jour(9) })
+    expect(fini.historique.map((e) => e.quoi)).toEqual(['debut', 'fin'])
+    expect(appliquer(fini, { fini_le: jour(5) }, jour(9)).historique.at(-1)).toEqual({ le: jour(5), quoi: 'fin' })
+    expect(appliquer(fini, { statut: 'a_faire' }, jour(10))).toMatchObject({ commence_le: null, fini_le: null })
+  })
+  it('ne garde qu’une ligne de progression par jour, et la dernière note', () => {
+    const serie = nouveauTitre({ type: 'serie', titre: 'x', statut: 'en_cours', saisons: [10], saison: 1, progression: 1 })
+    const a = appliquer(appliquer(serie, { progression: 2 }, jour(3)), { progression: 3 }, '2026-12-03T21:00:00.000Z')
+    expect(a.historique.map((e) => e.valeur)).toEqual(['Saison 1, ép. 3/10'])
+    const n = appliquer(appliquer(serie, { note: 7 }, jour(3)), { note: 8 }, '2026-12-03T20:01:00.000Z')
+    expect(n.historique).toEqual([{ le: '2026-12-03T20:01:00.000Z', quoi: 'note', valeur: '8' }])
+  })
+})
+
+describe('acteurs et personnages', () => {
+  it('lit la distribution d’un film', () => {
+    const page = "== Distribution ==\n* [[Alice Martin]] {{Doublage|VF=Bob Durand}} : capitaine Zoé « Éclair » Petit\n* [[Jean Test (acteur)|Jean Test]] : M. Ping\n* Version originale : truc\n\n== Production ==\n* Paul Faux : pas un rôle"
+    const liens = new Map<string, string>()
+    expect(lireDistributionFilm(page, liens)).toMatchObject([{ acteur: 'Alice Martin', personnage: 'Zoé « Éclair » Petit', vf: 'Bob Durand' }, { acteur: 'Jean Test', personnage: 'M. Ping' }])
+    expect(liens.get('Jean Test')).toBe('Jean Test (acteur)')
+  })
+  it('lit les voix d’un jeu, en anglais et en français', () => {
+    expect(lireRolesEntreParentheses('The story follows Nora (voiced by Ann Smith) and her father Max (John Doe). It uses the Engine (PS5).').map((r) => [r.role.personnage, r.role.acteur, r.sur])).toEqual([['Nora', 'Ann Smith', true], ['Max', 'John Doe', false]])
+    expect(lireDistributionJeu('=== Distribution ===\nHenry : Rich Exemple\nDelilah : Cissy Exemple\n')).toMatchObject([{ personnage: 'Henry', acteur: 'Rich Exemple' }, { personnage: 'Delilah' }])
+  })
+  it('garde les initiales dans les noms', () => {
+    expect(nomDuPersonnage('Peter B. Parker, le mentor')).toBe('Peter B. Parker')
+  })
+})
+
+describe('étagères et profil venus de l’extérieur', () => {
+  it('refuse ce qui n’est pas prévu', () => {
+    const base = { id: 'x', modifie_le: '2026-12-01T00:00:00.000Z' }
+    expect(verifierObjet({ ...base, sorte: 'virus', donnees: {} })).toBeNull()
+    expect(verifierObjet({ ...base, sorte: 'profil', donnees: { pseudo: 'Guts', photo: 'javascript:alert(1)' } })?.donnees).toEqual({ pseudo: 'Guts' })
   })
 })

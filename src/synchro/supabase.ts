@@ -4,6 +4,8 @@
  *   /rest/v1  → la table « titres »
  */
 import { ErreurReseau, requete } from '../catalogues/http'
+import { verifierObjet } from '../donnees/sauvegarde'
+import type { Objet } from '../donnees/stockage'
 import { verifierTitre, type Titre } from '../modele'
 
 export interface Session {
@@ -95,25 +97,26 @@ export class Supabase {
     }
   }
 
-  /** Les titres arrivés sur le serveur après `depuis`, 500 à la fois. */
-  async recevoir(acces: string, depuis: string | null): Promise<{ titres: Titre[]; jusqua: string | null; suite: boolean }> {
+  /** Ce qui est arrivé sur le serveur après `depuis`, 500 lignes à la fois. */
+  async recevoir(acces: string, depuis: string | null): Promise<{ titres: Titre[]; objets: Objet[]; jusqua: string | null; suite: boolean }> {
     const p = new URLSearchParams({ select: 'donnees,recu_le', order: 'recu_le.asc,id.asc', limit: '500' })
     if (depuis) p.set('recu_le', `gt.${depuis}`)
     const lignes = (await this.appel(`/rest/v1/titres?${p}`, { acces })) as { donnees: unknown; recu_le: string }[]
     return {
       titres: lignes.map((l) => verifierTitre(l.donnees)).filter((t) => t !== null),
+      objets: lignes.map((l) => verifierObjet(l.donnees)).filter((o) => o !== null),
       jusqua: lignes.at(-1)?.recu_le ?? null,
       suite: lignes.length === 500,
     }
   }
 
-  /** Envoie des titres. Le serveur garde de toute façon la version la plus récente (voir schema.sql). */
-  async envoyer(acces: string, titres: Titre[]): Promise<void> {
+  /** Envoie des lignes. Le serveur garde de toute façon la version la plus récente (voir schema.sql). */
+  async envoyer(acces: string, lignes: (Titre | Objet)[]): Promise<void> {
     await this.appel('/rest/v1/titres?on_conflict=proprietaire,id', {
       method: 'POST',
       acces,
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: titres.map((t) => ({ id: t.id, modifie_le: t.modifie_le, donnees: t })),
+      body: lignes.map((t) => ({ id: t.id, modifie_le: t.modifie_le, donnees: t })),
     })
   }
 }

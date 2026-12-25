@@ -1,134 +1,178 @@
 /** La fiche d'un titre : tout ce que tu peux régler. Chaque changement est enregistré tout de suite. */
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Ellipsis, Image, Paintbrush, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { habiller } from '../catalogues/habillage'
 import { annoncer } from '../composants/annonces'
-import { ChoixNote, ChoixProgression, ChoixStatut } from '../composants/champs'
+import { ChoixDate, ChoixNote, ChoixProgression, ChoixStatut } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
+import { Distribution } from '../composants/Distribution'
 import { Formulaire } from '../composants/Formulaire'
-import { Boitier, decor } from '../composants/objets'
-import { modifier, restaurer, supprimer, useCollection } from '../donnees/collection'
+import { ouvrirFeuille } from '../composants/fenetre'
+import { GrandLivre } from '../composants/livre/GrandLivre'
+import { menuTitre } from '../composants/menus'
+import { ouvrirMenu } from '../composants/menu'
+import { Resume } from '../composants/Resume'
+import { teinteFiche } from '../composants/teintes'
+import { completerSansBruit, modifier, reglages, useCollection, useEtageres } from '../donnees/collection'
+import { useAffiche, useLogo } from '../donnees/images'
+import { raconter } from '../activite'
 import { estAuBout, PLATEFORMES, presentation, type Statut, type Titre } from '../modele'
 import { retour } from '../route'
-import { Resume } from './Ajouter'
 
 export function Fiche({ id }: { id: string }) {
   const t = useCollection().find((x) => x.id === id)
   const [edition, setEdition] = useState(false)
 
   if (!t)
-    return (
-      <div className="page"><div className="rien"><p>Ce titre n'est plus dans ta collec'.</p><a className="bouton fort" href="#/collec">Voir ta collec'</a></div></div>
-    )
+    return <div className="page"><div className="rien"><p>Ce titre n'est plus dans ta collec'.</p><a className="bouton fort" href="#/">Revenir à l'accueil</a></div></div>
 
   if (edition)
     return (
       <div className="page">
-        <h1>Modifier les infos</h1>
-        <Formulaire
-          depart={t}
-          bouton="Enregistrer"
-          annuler={() => setEdition(false)}
+        <header className="page-barre"><div className="page-avant" /><div className="page-actions" /></header>
+        <div className="page-titre"><h1>Modifier les infos</h1></div>
+        <Formulaire depart={t} bouton="Enregistrer" annuler={() => setEdition(false)}
           valider={(s) => void (async () => {
             const nouvelleAffiche = s.affiche !== t.affiche
-            const resumeChange = s.resume !== t.resume
             await modifier(id, {
               ...s,
-              ...(resumeChange ? { resume_source: null } : {}),
-              ...(nouvelleAffiche ? { couleurs: s.affiche ? await couleursDeLAffiche(s.affiche) : null } : {}),
+              ...(s.resume !== t.resume ? { resume_source: null } : {}),
+              ...(nouvelleAffiche ? { couleurs: s.affiche ? await couleursDeLAffiche(s.affiche) : null, affiche_origine: t.affiche_origine ?? t.affiche } : {}),
               ...(s.type === 'manga' && !t.unite ? { unite: 'tome' as const } : {}),
             })
             setEdition(false)
             annoncer('Infos enregistrées.')
-          })()}
-        />
+          })()} />
       </div>
     )
 
   return <FicheOuverte t={t} modifierInfos={() => setEdition(true)} />
 }
 
+/** À la première ouverture, on va chercher les acteurs, le logo et la grande image. */
+function useHabillage(t: Titre): boolean {
+  const [charge, setCharge] = useState(t.distribution === null)
+  useEffect(() => {
+    if (t.distribution !== null) return
+    const coupure = new AbortController()
+    setCharge(true)
+    habiller(t, reglages.lire().tmdb_cle ?? null, coupure.signal)
+      .then((h) => completerSansBruit(t.id, h))
+      .catch(() => {})
+      .finally(() => { if (!coupure.signal.aborted) setCharge(false) })
+    return () => coupure.abort()
+  }, [t.id])
+  return charge && t.distribution === null
+}
+
 function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => void }) {
   const changer = (c: Partial<Titre>) => void modifier(t.id, c)
   const zoneNote = useRef<HTMLElement>(null)
+  const etageres = useEtageres(t.type)
+  const charge = useHabillage(t)
+  const logo = useLogo(t.logo)
+  const affiche = useAffiche(t.affiche)
+  const petit = useEtroit()
 
   function changerStatut(statut: Statut) {
     changer({ statut })
     if (statut === 'fini' && t.note === null) zoneNote.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
 
-  function effacer() {
-    void supprimer(t.id)
-    retour('#/collec')
-    annoncer(`${t.titre} a été supprimé.`, { nom: 'Annuler', faire: () => void restaurer(t.id) })
-  }
-
+  const feminin = t.type === 'serie' ? 'e' : ''
   return (
-    <article className="fiche" style={decor(t)}>
-      <header className="fiche-tete">
-        <div className="fiche-barre">
-          <button className="retour" onClick={() => retour('#/collec')}><ArrowLeft aria-hidden="true" /> Retour</button>
-          <span className="pousse" />
-          <button className="retour" onClick={modifierInfos}><Pencil aria-hidden="true" /> Modifier</button>
-          <button className="retour" onClick={effacer}><Trash2 aria-hidden="true" /> Supprimer</button>
-        </div>
-        <Boitier key={t.id} t={t} />
-        <div className="fiche-titre">
-          <h1 className={t.titre.length > 34 ? 'long' : ''}>{t.titre}</h1>
-          {t.titre_original && t.titre_original !== t.titre && <p className="fiche-original" lang="en">{t.titre_original}</p>}
-          <p>{presentation(t)}</p>
-          {t.genres.length > 0 && <p className="fiche-genres">{t.genres.join(', ')}</p>}
+    <article className="fiche" style={teinteFiche(t)}>
+      <div className="fiche-fond" aria-hidden="true">
+        {t.fond ? <img className="nette" src={t.fond} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : affiche && <img className="floue" src={affiche} alt="" />}
+      </div>
+      <header className="page-barre sur-image">
+        <div className="page-avant"><button className="rond verre" onClick={() => retour(`#/biblio/${t.type}`)} aria-label="Retour"><ArrowLeft aria-hidden="true" /></button></div>
+        <span className="page-petit" aria-hidden="true">{t.titre}</span>
+        <div className="page-actions">
+          <button className="rond verre" onClick={modifierInfos} aria-label="Modifier les infos" title="Modifier les infos"><Pencil aria-hidden="true" /></button>
+          <button className="rond verre" onClick={(e) => menuTitre(e.currentTarget, t, etageres, true)} aria-label="Plus d'actions"><Ellipsis aria-hidden="true" /></button>
         </div>
       </header>
 
-      <div className="fiche-corps">
-        <div className="colonne">
-          <section className="bloc bloc-statut" aria-label="Statut">
-            <ChoixStatut valeur={t.statut} changer={changerStatut} />
-            {t.type !== 'film' && t.statut !== 'a_faire' && (
-              <>
-                <h2>Où t'en es</h2>
-                <ChoixProgression t={t} changer={changer} />
-                {t.statut === 'en_cours' && estAuBout(t) && (
-                  <p className="proposition">T'es arrivé au bout. <button className="bouton fort" onClick={() => changerStatut('fini')}>Ranger dans les finis</button></p>
-                )}
-              </>
-            )}
-          </section>
+      <div className="fiche-tete">
+        <div className="fiche-livre">
+          <GrandLivre t={t} hauteur={petit ? 252 : 336} />
+          <button className="bouton verre" onClick={(e) => ouvrirMenu(e.currentTarget, [
+            { nom: 'Changer l’image…', Icone: Image, faire: () => ouvrirFeuille({ sorte: 'image', id: t.id }) },
+            { nom: 'Personnaliser la tranche…', Icone: Paintbrush, faire: () => ouvrirFeuille({ sorte: 'dos', id: t.id }) },
+          ])}><Paintbrush aria-hidden="true" /> Personnaliser</button>
+        </div>
+        <div className="fiche-identite">
+          {logo && t.logo ? <><img className="fiche-logo" src={logo.src} alt="" style={{ aspectRatio: `${logo.l} / ${logo.h}` }} data-sombre={logo.clarte < 0.35 || undefined} /><h1 className="invisible">{t.titre}</h1></> : <h1 className={t.titre.length > 34 ? 'long' : ''}>{t.titre}</h1>}
+          {t.titre_original && t.titre_original !== t.titre && <p className="fiche-original" lang="en">{t.titre_original}</p>}
+          <p className="fiche-presentation">{presentation(t)}</p>
+          {t.genres.length > 0 && <ul className="fiche-genres" aria-label="Genres">{t.genres.map((g) => <li key={g}>{g}</li>)}</ul>}
+          <ChoixStatut valeur={t.statut} changer={changerStatut} />
+        </div>
+      </div>
 
-          <section className="bloc bloc-avis">
+      <div className="fiche-corps">
+        <div className="fiche-large">
+          {t.resume && <section className="bloc-resume"><h2>Résumé</h2><Resume t={t} /></section>}
+          <Distribution t={t} charge={charge} />
+          <section className="bloc-avis">
             <h2><label htmlFor="fiche-avis">Ton avis</label></h2>
             <Avis key={t.id} valeur={t.avis} enregistrer={(avis) => changer({ avis })} />
           </section>
         </div>
 
-        <div className="colonne">
-          <section className="bloc bloc-note" ref={zoneNote}>
-            <h2>{t.statut === 'fini' && t.note === null ? 'Tu lui mets combien\u00a0?' : 'Ta note'}</h2>
+        <div className="fiche-cote">
+          <section className="carte bloc-note" ref={zoneNote}>
+            <h3>{t.statut === 'fini' && t.note === null ? 'Tu lui mets combien\u00a0?' : 'Ta note'}</h3>
             <ChoixNote valeur={t.note} changer={(note) => changer({ note })} />
           </section>
 
-          <section className="bloc">
-            <h2><label htmlFor="fiche-plateforme">{t.type === 'jeu' ? 'Tu y joues sur' : t.type === 'manga' ? 'Tu le lis en' : 'Dispo sur'}</label></h2>
+          {t.type !== 'film' && t.statut !== 'a_faire' && (
+            <section className="carte bloc-avance">
+              <h3>Où t'en es</h3>
+              <ChoixProgression t={t} changer={changer} />
+              {t.statut === 'en_cours' && estAuBout(t) && <p className="proposition">T'es arrivé au bout. <button className="bouton fort" onClick={() => changerStatut('fini')}>Ranger dans les finis</button></p>}
+            </section>
+          )}
+
+          {t.statut !== 'a_faire' && (
+            <section className="carte">
+              <h3>Dates</h3>
+              {/* un film se regarde d'une traite : une seule date suffit */}
+              {!(t.type === 'film' && t.statut === 'fini') && <ChoixDate nom={`Commencé${feminin} le`} valeur={t.commence_le} changer={(commence_le) => changer({ commence_le })} />}
+              {t.statut === 'fini' && <ChoixDate nom={t.type === 'film' ? 'Vu le' : `Fini${feminin} le`} valeur={t.fini_le} changer={(fini_le) => changer(t.type === 'film' ? { fini_le, commence_le: fini_le } : { fini_le })} />}
+            </section>
+          )}
+
+          <section className="carte">
+            <h3><label htmlFor="fiche-plateforme">{t.type === 'jeu' ? 'Tu y joues sur' : t.type === 'manga' ? 'Tu le lis en' : 'Dispo sur'}</label></h3>
             <Plateforme key={t.id} t={t} changer={(plateforme) => changer({ plateforme })} />
           </section>
+
+          {t.historique.length > 0 && (
+            <section className="carte">
+              <h3>Ton histoire avec</h3>
+              <ol className="histoire">
+                {[...t.historique].reverse().slice(0, 7).map((e, i) => <li key={i}><span>{raconter(e, t)}</span><time className="doux" dateTime={e.le}>{new Date(e.le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: new Date(e.le).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}</time></li>)}
+              </ol>
+            </section>
+          )}
         </div>
-
-        {t.resume && (
-          <section className="bloc large">
-            <h2>Résumé</h2>
-            <Resume t={t} />
-          </section>
-        )}
-
-        <p className="fiche-dates doux">
-          Ajouté le {jour(t.ajoute_le)}{t.fini_le && `, fini le ${jour(t.fini_le)}`}.
-        </p>
       </div>
     </article>
   )
 }
 
-const jour = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+function useEtroit(): boolean {
+  const [etroit, setEtroit] = useState(() => matchMedia('(max-width: 760px)').matches)
+  useEffect(() => {
+    const m = matchMedia('(max-width: 760px)')
+    const f = () => setEtroit(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return etroit
+}
 
 /** Zone de texte qui grandit avec le texte et s'enregistre toute seule quand tu fais une pause. */
 function Avis({ valeur, enregistrer }: { valeur: string | null; enregistrer: (v: string | null) => void }) {
@@ -167,7 +211,7 @@ function Avis({ valeur, enregistrer }: { valeur: string | null; enregistrer: (v:
   }, [texte])
 
   return (
-    <textarea ref={zone} id="fiche-avis" rows={3} value={texte} onBlur={sauver} onChange={(e) => setTexte(e.target.value)}
+    <textarea ref={zone} id="fiche-avis" rows={4} value={texte} onBlur={sauver} onChange={(e) => setTexte(e.target.value)}
       placeholder="Ce que t'en as pensé, ce que t'as aimé ou pas" />
   )
 }

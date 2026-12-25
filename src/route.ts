@@ -1,13 +1,13 @@
-/** La navigation entre écrans, avec l'adresse après le # : #/collec, #/fiche/123… (le bouton Retour d'Android marche tout seul). */
+/** La navigation entre écrans, avec l'adresse après le # : #/biblio/film, #/fiche/123… (le bouton Retour marche tout seul). */
 import { boite, useBoite } from './donnees/etat'
 
-export type Ecran = 'accueil' | 'collec' | 'ajouter' | 'fiche' | 'reglages' | 'tirage'
+const ECRANS = ['accueil', 'biblio', 'collec', 'ajouter', 'fiche', 'calendrier', 'compte', 'reglages', 'tirage'] as const
+export type Ecran = (typeof ECRANS)[number]
 export interface Route { ecran: Ecran; detail: string; sens: 'avance' | 'recule' }
 
 function lire(sens: Route['sens']): Route {
   const [ecran = '', ...reste] = location.hash.replace(/^#\/?/, '').split('/')
-  const connus: Ecran[] = ['collec', 'ajouter', 'fiche', 'reglages', 'tirage']
-  return { ecran: connus.includes(ecran as Ecran) ? (ecran as Ecran) : 'accueil', detail: decodeURIComponent(reste.join('/')), sens }
+  return { ecran: ECRANS.includes(ecran as Ecran) ? (ecran as Ecran) : 'accueil', detail: decodeURIComponent(reste.join('/')), sens }
 }
 
 const route = boite<Route>(lire('avance'))
@@ -38,5 +38,5 @@ document.addEventListener('click', (e) => {
   const lien = (e.target as Element).closest?.('a[href^="#/"]')
   if (!lien) return
   e.preventDefault()
-  aller(lien.getAttribute('href')!)
+  if (lien.getAttribute('href') !== location.hash) aller(lien.getAttribute('href')!)
 })

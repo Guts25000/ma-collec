@@ -5,14 +5,13 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Chaque migration n'est lancée qu'une fois. Pour ajouter une colonne plus tard :
-    // on ajoute une migration n° 2, on ne modifie jamais la n° 1.
-    let migrations = vec![Migration {
-        version: 1,
-        description: "tables de départ",
-        sql: include_str!("../migrations/1_depart.sql"),
-        kind: MigrationKind::Up,
-    }];
+    // Chaque migration n'est lancée qu'une fois. Pour ajouter quelque chose plus tard :
+    // on ajoute une migration à la suite, on ne modifie jamais les anciennes.
+    let migration = |version, description, sql| Migration { version, description, sql, kind: MigrationKind::Up };
+    let migrations = vec![
+        migration(1, "tables de départ", include_str!("../migrations/1_depart.sql")),
+        migration(2, "étagères, profil et images", include_str!("../migrations/2_etageres.sql")),
+    ];
 
     #[allow(unused_mut)]
     let mut appli = tauri::Builder::default();
