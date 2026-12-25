@@ -427,6 +427,7 @@ function NomEtagere({ e, nombre }: { e: Etagere; nombre: number }) {
   useEffect(() => {
     const ecouter = (ev: Event) => { if ((ev as CustomEvent<string>).detail === e.id) setEdition(true) }
     addEventListener('renommer-etagere', ecouter)
+    if (aRenommer === e.id) setEdition(true) // demandé juste avant que l'étagère soit prête
     return () => removeEventListener('renommer-etagere', ecouter)
   }, [e.id])
   useEffect(() => { if (edition) { aRenommer = null; champ.current?.select() } }, [edition])
