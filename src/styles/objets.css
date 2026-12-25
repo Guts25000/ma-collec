@@ -1,0 +1,102 @@
+/* Les objets : affiches, tranches, planches et boîtier. */
+
+/* chaque type a son style de lettres sur la tranche, comme en vrai */
+.lettres-film { font-family: 'Cinzel', serif; font-weight: 700; }
+.lettres-serie { font-family: var(--lettres); font-weight: 850; font-stretch: 70%; text-transform: uppercase; letter-spacing: 0.02em; }
+.lettres-jeu { font-family: var(--lettres); font-weight: 850; font-stretch: 118%; letter-spacing: -0.01em; }
+.lettres-manga, .lettres-anime { font-family: 'Dela Gothic One', var(--lettres); font-weight: 400; }
+
+.affiche { width: 100%; height: 100%; object-fit: cover; background: var(--mur-2); }
+.affiche-composee { display: grid; place-items: center; container-type: inline-size; padding: 9%; background: var(--un); color: var(--encre-sur); text-align: center; position: relative; }
+.affiche-composee::before { content: ''; position: absolute; inset: 5%; border: 2px solid var(--deux); opacity: 0.75; }
+.affiche-composee span { font-size: clamp(12px, 13.5cqi, 34px); line-height: 1.12; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ——— le dos d'un boîtier ——— */
+
+.dos {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden;
+  background: var(--un); color: var(--encre-sur); border-radius: 2px;
+}
+.dos::after { /* la lumière sur le plastique */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.34) 0 1px, rgb(255 255 255 / 0.13) 1px, transparent 30%, transparent 68%, rgb(0 0 0 / 0.2) 94%, rgb(0 0 0 / 0.42));
+}
+.dos-titre {
+  flex: 1; min-height: 0; writing-mode: vertical-rl; padding: calc(10px * var(--k, 1)) 0 0;
+  font-size: calc(var(--taille) * var(--k, 1)); line-height: 1.05; white-space: nowrap; overflow: hidden;
+}
+.dos-titre span { display: block; }
+.dos-cote {
+  position: relative; z-index: 1; width: calc(100% - 4px); margin: 0 2px calc(8px * var(--k, 1)); padding: calc(3px * var(--k, 1)) 0 calc(2px * var(--k, 1));
+  background: #f7f3ea; color: #0b2a32; border-top: calc(5px * var(--k, 1)) solid var(--type); border-radius: 1px; text-align: center;
+  font: 700 calc(11px * var(--k, 1)) / 1.05 var(--lettres); font-stretch: 74%; letter-spacing: 0.01em;
+}
+.dos-cote b { display: block; font-weight: 550; font-size: 0.8em; }
+.dos-1 { background: linear-gradient(var(--un) 0 74%, var(--deux) 74%); }
+.dos-3::before { content: ''; position: absolute; inset: calc(6px * var(--k, 1)) 0 auto; height: calc(9px * var(--k, 1)); border-block: calc(2px * var(--k, 1)) solid var(--deux); }
+.dos-3 .dos-titre { padding-top: calc(23px * var(--k, 1)); }
+.dos-image { width: 100%; aspect-ratio: 1 / 1.15; flex: none; background: center 28% / 260% auto no-repeat; }
+
+/* ——— une tranche sur l'étagère ——— */
+
+.tranche {
+  --hauteur: calc(var(--h) * var(--echelle, 1) * 1px);
+  position: relative; display: flex; flex: none; height: var(--hauteur); color: inherit; text-decoration: none; border-radius: 2px;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tranche-dos { position: relative; width: calc(var(--l) * var(--echelle, 1)); height: 100%; flex: none; }
+.tranche .dos { --k: var(--echelle, 1); }
+.tranche-face { width: 0; height: 100%; overflow: hidden; transition: width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tranche-face .affiche { width: calc(var(--hauteur) * 0.6667); max-width: none; }
+@media (hover: hover) {
+  .tranche:hover { transform: translateY(-9px); z-index: 2; }
+  .tranche:hover .tranche-face { width: calc(var(--hauteur) * 0.6667); }
+}
+.tranche:focus-visible { outline-offset: 2px; z-index: 2; }
+.tranche:focus-visible .tranche-face { width: calc(var(--hauteur) * 0.6667); }
+
+.gommette-note {
+  position: absolute; z-index: 2; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px;
+  background: #f7f3ea; color: #0b2a32; font: 800 14px/1 var(--lettres); box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.tranche .gommette-note { top: 6px; left: 50%; translate: -50% 0; }
+.notee .dos:not(.dos-2) .dos-titre { padding-top: calc(35px * var(--k, 1)); }
+
+/* ——— les planches ——— */
+
+.bois {
+  position: relative; height: 18px;
+  background:
+    repeating-linear-gradient(91deg, transparent 0 70px, rgb(96 58 20 / 0.1) 70px 73px, transparent 73px 190px, rgb(96 58 20 / 0.07) 190px 196px, transparent 196px 310px),
+    linear-gradient(var(--bois-haut) 0 3px, var(--bois) 3px 78%, var(--bois-bas));
+  box-shadow: 0 18px 22px -8px rgb(var(--ombre) / 0.55);
+}
+
+.defilant { position: relative; }
+.defilant-rang { display: flex; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.defilant-rang::-webkit-scrollbar { display: none; }
+.defilant-fleche {
+  position: absolute; z-index: 5; top: 50%; translate: 0 -50%; display: none; place-items: center; width: 44px; height: 60px;
+  background: var(--papier); color: var(--papier-encre); box-shadow: 0 4px 16px rgb(var(--ombre) / 0.5);
+}
+.defilant-fleche.gauche { left: 0; border-radius: 0 6px 6px 0; }
+.defilant-fleche.droite { right: 0; border-radius: 6px 0 0 6px; }
+@media (hover: hover) and (pointer: fine) { .defilant-fleche { display: grid; } }
+
+.rayon .defilant-rang { align-items: flex-end; gap: 2px; padding: 16px var(--marge) 0; }
+
+/* ——— le boîtier en 3D ——— */
+
+/* --lf : largeur de la couverture. Le dos est celui de l'étagère, agrandi à la même échelle (--k). */
+.boitier {
+  --lf: 232; --k: calc(var(--lf) * 1.5 / var(--h)); --e: calc(var(--l) * var(--k));
+  position: relative; width: calc(var(--lf) * 1px); aspect-ratio: 2 / 3; perspective: 1500px; flex: none;
+}
+.boitier-volume { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(26deg); animation: sortir 0.85s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.boitier-face { position: absolute; inset: 0; transform: translateZ(calc(var(--e) / 2)); overflow: hidden; border-radius: 0 3px 3px 0; }
+.boitier-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / 0.28), transparent 5%, rgb(255 255 255 / 0.1) 7%, transparent 12%); }
+.boitier-dos { position: absolute; inset: 0 auto 0 calc(var(--e) / -2); width: var(--e); transform: rotateY(-90deg); }
+.boitier-dos .dos { border-radius: 3px 0 0 3px; }
+.boitier-dos .dos::after { background: linear-gradient(90deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.12)); }
+.boitier::after { content: ''; position: absolute; z-index: -1; inset: auto -6% -22px 2%; height: 40px; background: radial-gradient(closest-side, rgb(2 12 16 / 0.6), transparent); }
+@keyframes sortir { from { transform: translateX(-24px) rotateY(89deg); } }

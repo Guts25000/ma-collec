@@ -1,0 +1,9 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen/schemas
+*.log
+.DS_Store
+# clé de signature Android : à garder précieusement, jamais à publier
+*.jks
+keystore.properties

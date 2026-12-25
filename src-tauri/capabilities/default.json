@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Ce que l'interface a le droit de demander à la partie Rust. Tout le reste est refusé.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-theme",
+    "sql:default",
+    "sql:allow-execute",
+    "dialog:allow-save",
+    "fs:allow-write-text-file",
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] },
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://upload.wikimedia.org/*" },
+        { "url": "https://api.tvmaze.com/*" },
+        { "url": "https://static.tvmaze.com/*" },
+        { "url": "https://api.steampowered.com/*" },
+        { "url": "https://store.steampowered.com/*" },
+        { "url": "https://*.steamstatic.com/*" },
+        { "url": "https://graphql.anilist.co/*" },
+        { "url": "https://*.anilist.co/*" },
+        { "url": "https://api.themoviedb.org/*" },
+        { "url": "https://image.tmdb.org/*" },
+        { "url": "https://*.supabase.co/*" }
+      ]
+    }
+  ]
+}

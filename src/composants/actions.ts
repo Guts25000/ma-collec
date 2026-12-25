@@ -1,0 +1,56 @@
+/** Petites actions qui dépendent de l'appareil : ouvrir un lien, copier, enregistrer un fichier. */
+import { dansTauri } from '../catalogues/http'
+
+export async function ouvrirLien(url: string) {
+  if (!/^https:\/\//i.test(url)) return
+  if (dansTauri) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener')
+    await openUrl(url)
+  } else window.open(url, '_blank', 'noopener')
+}
+
+export async function copier(texte: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texte)
+    return true
+  } catch {
+    // ancienne méthode, pour les appareils qui refusent la première
+    const zone = Object.assign(document.createElement('textarea'), { value: texte })
+    zone.style.cssText = 'position:fixed;opacity:0'
+    document.body.append(zone)
+    zone.select()
+    const ok = document.execCommand('copy')
+    zone.remove()
+    return ok
+  }
+}
+
+/** Renvoie faux si tu as annulé. */
+export async function enregistrerFichier(nom: string, contenu: string): Promise<boolean> {
+  if (dansTauri) {
+    const [{ save }, { writeTextFile }] = await Promise.all([import('@tauri-apps/plugin-dialog'), import('@tauri-apps/plugin-fs')])
+    const chemin = await save({ defaultPath: nom, filters: [{ name: 'Sauvegarde', extensions: ['json'] }] })
+    if (!chemin) return false
+    await writeTextFile(chemin, contenu)
+    return true
+  }
+  const lien = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([contenu], { type: 'application/json' })),
+    download: nom,
+  })
+  lien.click()
+  URL.revokeObjectURL(lien.href)
+  return true
+}
+
+/** Une image choisie sur l'appareil → petite affiche encodée en texte, pour être rangée dans la base. */
+export async function imageVersAffiche(fichier: File): Promise<string> {
+  const bitmap = await createImageBitmap(fichier)
+  const echelle = Math.min(1, 480 / bitmap.width, 720 / bitmap.height)
+  const toile = document.createElement('canvas')
+  toile.width = Math.round(bitmap.width * echelle)
+  toile.height = Math.round(bitmap.height * echelle)
+  toile.getContext('2d')!.drawImage(bitmap, 0, 0, toile.width, toile.height)
+  bitmap.close()
+  return toile.toDataURL('image/jpeg', 0.82)
+}
