@@ -6,7 +6,7 @@ import type { Etagere } from '../rangement'
 import { annoncer, retenirAnnulation } from './annonces'
 import { ouvrirMenu, type Entree } from './menu'
 import { ICONE_STATUT } from './menus'
-import { arreterSelection } from './selection'
+import { arreterSelection } from './choisis'
 
 const lesTitres = (ids: string[]) => { const s = new Set(ids); return tousLesTitres().filter((t) => s.has(t.id)) }
 

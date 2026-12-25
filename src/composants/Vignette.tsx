@@ -7,7 +7,7 @@ import type { Visuel } from './livre/composition'
 import { Couverture, teinteDuDos } from './livre/Livre'
 import { menuTitre } from './menus'
 import { menuPaquet } from './paquet'
-import { clicDeSelection, enOrdre, selection } from './selection'
+import { clicDeSelection, enOrdre, selection } from './choisis'
 import { useBoite } from '../donnees/etat'
 import { Coche } from './Coche'
 

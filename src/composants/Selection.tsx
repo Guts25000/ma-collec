@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoite } from '../donnees/etat'
 import { combien, effacerPaquet, memeType, menuDeplacer, menuNotes, menuStatuts } from './paquet'
-import { arreterSelection, definirOrdre, enOrdre, selection, selectionner } from './selection'
+import { arreterSelection, definirOrdre, enOrdre, selection, selectionner } from './choisis'
 
 export function BoutonSelection() {
   const actif = useBoite(selection) !== null

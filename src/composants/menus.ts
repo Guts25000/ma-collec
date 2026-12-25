@@ -10,7 +10,7 @@ import { annoncer } from './annonces'
 import { ouvrirFeuille } from './fenetre'
 import { ouvrirMenu, type Entree } from './menu'
 import { versNouvelleEtagere } from './paquet'
-import { basculer, selectionner } from './selection'
+import { basculer, selectionner } from './choisis'
 import { OBJETS, objetParDefaut } from './Objets'
 
 export const ICONE_STATUT = { a_faire: Bookmark, en_cours: Play, fini: Check, abandonne: X }

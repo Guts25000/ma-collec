@@ -21,7 +21,7 @@ import { LUMIERES } from './matieres'
 import { menuEtagere, menuObjet, menuTitre } from './menus'
 import { Coche } from './Coche'
 import { deplacer, menuPaquet, versNouvelleEtagere } from './paquet'
-import { basculer, clicDeSelection, enOrdre, selection } from './selection'
+import { basculer, clicDeSelection, enOrdre, selection } from './choisis'
 import { DessinObjet, OBJETS, objetParDefaut } from './Objets'
 
 const TAILLES = { XS: 0.6, S: 0.8, M: 1, L: 1.24 }
