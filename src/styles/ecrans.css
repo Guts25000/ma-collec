@@ -551,10 +551,12 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
 .nouveautes img { width: 92px; height: 92px; filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.35)); }
 .feuille .nouveautes h3 { font-size: 27px; font-weight: 740; letter-spacing: -0.035em; color: var(--encre); }
 .nouveautes ul { display: grid; gap: 17px; }
+@media (min-width: 761px) { .nouveautes ul { grid-template-columns: 1fr 1fr; gap: 20px 26px; } }
 .nouveautes li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 14px; align-items: start; font-size: 14.5px; line-height: 1.4; }
 .nouveautes li svg.lucide { width: 32px; height: 32px; color: var(--accent); stroke-width: 1.7; margin-top: 3px; }
 .nouveautes li b { display: block; font-size: 15.5px; font-weight: 640; }
-.nouveautes .bouton { width: 100%; max-width: 340px; margin-top: 4px; }
+/* toujours visible, même quand la liste dépasse */
+.nouveautes .bouton { position: sticky; bottom: 0; width: 100%; max-width: 340px; margin-top: 4px; box-shadow: 0 0 0 10px var(--fond-2), 0 -14px 18px 6px var(--fond-2); }
 
 .roles-edition { display: grid; gap: 10px; }
 .roles-edition li { display: grid; grid-template-columns: 46px 1fr 1fr 34px; gap: 10px; align-items: center; }

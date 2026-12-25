@@ -335,7 +335,7 @@ function Nouveautes() {
     [ListChecks, 'Remplis tes étagères', `Dans «\u00a0Ajouter\u00a0», des classiques à cocher d'un ${doigt ? 'doigt' : 'clic'}.`],
   ]
   return (
-    <Feuille titre="Ma Collec' 2" large={520} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 2" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
         <h3>Ta collec' a refait la déco</h3>
