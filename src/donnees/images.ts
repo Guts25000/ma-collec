@@ -125,6 +125,14 @@ function useReserve<T>(adresse: string | null, memoire: Map<string, T>, preparer
   return (adresse && memoire.get(adresse)) || null
 }
 
+/** L'affiche en petit, prête à dessiner. */
+export async function afficheEnBitmap(adresse: string): Promise<ImageBitmap> {
+  let locale = adresse.startsWith('data:') ? adresse : affiches.get(adresse)
+  if (!locale) { locale = (await preparerAffiche(adresse)) ?? undefined; if (locale) affiches.set(adresse, locale) }
+  if (!locale) throw new Error('image introuvable')
+  return createImageBitmap(await (await fetch(locale)).blob())
+}
+
 /** L'affiche en petit, ou null tant qu'elle n'est pas prête. */
 export function useAffiche(adresse: string | null): string | null {
   const locale = adresse?.startsWith('data:') ? adresse : null

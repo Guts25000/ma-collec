@@ -1,5 +1,5 @@
 import { CalendarDays, CircleUserRound, Compass, GalleryVerticalEnd, House, LayoutGrid, Library, Plus, RefreshCw, Search, Settings, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { dansTauri } from './catalogues/http'
 import { Annonces, annulerLeDernier } from './composants/annonces'
 import { Ascenseur } from './composants/Ascenseur'
@@ -33,6 +33,9 @@ import { Tirage } from './ecrans/Tirage'
 import { NOM_TYPE, TYPES, type TypeOeuvre } from './modele'
 import { useRoute, type Ecran } from './route'
 import { etatSynchro } from './synchro/moteur'
+
+/** la 3D pèse lourd : elle ne se charge qu'en entrant dans la pièce */
+const Piece = lazy(() => import('./ecrans/Piece'))
 
 export function App() {
   const route = useRoute()
@@ -73,6 +76,7 @@ export function App() {
         {route.ecran === 'compte' && <Compte />}
         {route.ecran === 'reglages' && <Reglages />}
         {route.ecran === 'tirage' && <Tirage />}
+        {route.ecran === 'piece' && <Suspense fallback={<div className="piece-noir" />}><Piece /></Suspense>}
         {route.ecran === 'combat' && <Combat />}
         {route.ecran === 'sagas' && <Sagas key={route.detail} cle={route.detail} />}
         {route.ecran === 'plus-ou-moins' && <PlusOuMoins />}
@@ -120,7 +124,7 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
       <p className="logo"><img src="./icone.png" alt="" /> Ma Collec'</p>
       <button className="barre-recherche" onClick={ouvrirRecherche}><Search aria-hidden="true" /><span>Rechercher</span><kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
       <ul>
-        <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage' || ecran === 'retro'} />
+        <Lien adresse="#/" nom="Accueil" Icone={House} actif={['accueil', 'tirage', 'retro', 'piece'].includes(ecran)} />
         <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />
         <Lien adresse={`#/catalogue/${typeCatalogue}`} nom="Catalogue" Icone={Compass} actif={ecran === 'catalogue' || ecran === 'sagas'} />
         <Lien adresse="#/boosters" nom="Boosters" Icone={GalleryVerticalEnd} actif={['boosters', 'plus-ou-moins', 'combat'].includes(ecran)} pastille={prets} />
@@ -147,7 +151,7 @@ function BarreBas({ ecran }: { ecran: Ecran }) {
   const biblio = useBoite(derniereBiblio)
   const prets = useNombrePrets()
   const onglets: [string, string, LucideIcon, Ecran[]][] = [
-    ['#/', 'Accueil', House, ['accueil', 'tirage', 'retro', 'calendrier']],
+    ['#/', 'Accueil', House, ['accueil', 'tirage', 'retro', 'calendrier', 'piece']],
     [`#/biblio/${biblio}`, 'Étagères', Library, ['biblio', 'collec', 'fiche']],
     ['#/ajouter', 'Ajouter', Plus, ['ajouter', 'catalogue', 'sagas']],
     ['#/boosters', 'Boosters', GalleryVerticalEnd, ['boosters', 'plus-ou-moins', 'combat']],

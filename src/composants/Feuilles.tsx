@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { ClipboardPaste, GalleryVerticalEnd, ImagePlus, Layers, ListVideo, MonitorPlay, Plus, Repeat2, RotateCcw, Swords, Trash2, Trophy, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { DoorOpen, ClipboardPaste, GalleryVerticalEnd, ImagePlus, Layers, ListVideo, MonitorPlay, Plus, Repeat2, RotateCcw, Swords, Trash2, Trophy, X, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -363,8 +363,9 @@ function DatesManquantes() {
 // ——— les nouveautés, montrées une fois après une grosse mise à jour ———
 
 function Nouveautes() {
-  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3.3') }
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '4') }
   const liste: [LucideIcon, string, string][] = [
+    [DoorOpen, 'Ta bibliothèque en 3D', 'Une vraie pièce au coin du feu, avec tes étagères, ton n°\u00a01 au mur et ta vitrine au milieu. L’entrée est sur l’accueil.'],
     [ListVideo, 'Les épisodes un par un', 'Sur la fiche d’une série\u00a0: coche où t’en es. L’accueil te prévient quand un nouveau sort.'],
     [MonitorPlay, 'Où le regarder', 'Netflix, Prime, Disney+… avec une clé TMDB gratuite, à coller dans les réglages.'],
     [Layers, '62 sagas dans l’ordre', 'Marvel, Star Wars, Harry Potter… avec ce qui te manque en gris.'],
@@ -374,10 +375,10 @@ function Nouveautes() {
     [Trophy, 'Des trophées', 'Bronze, argent, or\u00a0: ils sont sur ton compte.'],
   ]
   return (
-    <Feuille titre="Ma Collec' 3.3" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 4" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
-        <h3>Suis tout, et fais combattre tes cartes</h3>
+        <h3>Entre dans ta bibliothèque</h3>
         <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
         <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
       </div>

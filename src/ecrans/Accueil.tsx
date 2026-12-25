@@ -1,6 +1,7 @@
 /** L'accueil : ce que tu as en cours, quoi lancer ce soir, tes bibliothèques, ce qui sort bientôt. */
-import { CalendarDays, CalendarClock, Dices, Play, Plus, Search } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarClock, Dices, Play, Plus, Search } from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
+import imagePiece from '../piece/entree.webp'
 import { cleJour } from '../activite'
 import { annoncer } from '../composants/annonces'
 import { AstuceIphone } from '../composants/AstuceIphone'
@@ -88,6 +89,11 @@ export function Accueil() {
         <h2>Tes bibliothèques</h2>
         <div className="mini-meubles">{TYPES.map((type) => { const l = titres.filter((t) => t.type === type); return l.length ? <MiniMeuble key={type} type={type} titres={l} /> : null })}</div>
       </section>
+
+      <a className="entrer-piece" href="#/piece">
+        <img src={imagePiece} alt="" draggable={false} />
+        <span><span><b>Entre dans ta bibliothèque</b><span className="doux">Tes étagères et ta vitrine dans une vraie pièce, au coin du feu.</span></span><span className="bouton verre grand">Entrer <ArrowRight aria-hidden="true" /></span></span>
+      </a>
 
       <Vitrine />
 

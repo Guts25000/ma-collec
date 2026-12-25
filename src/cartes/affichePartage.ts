@@ -116,10 +116,10 @@ async function preparer(c: Carte): Promise<Prete> {
   return { c, b, choisie, tuiles: c.mosaique && !choisie ? await Promise.all(c.mosaique.map((x) => imageDeCarte(x).then((r) => r.b))) : [] }
 }
 
-function dessinerCarte(d: Toile, { c, b, choisie, tuiles }: Prete, x: number, y: number, l: number) {
+function dessinerCarte(d: Toile, { c, b, choisie, tuiles }: Prete, x: number, y: number, l: number, avecOmbre = true) {
   const h = (l * 88) / 63, u = l / 100, couleur = RARETES[c.rarete].couleur
   d.save()
-  ombre(d, 9 * u, 4 * u, 0.65)
+  if (avecOmbre) ombre(d, 9 * u, 4 * u, 0.65)
   const g = d.createLinearGradient(x, y, x + l * 0.7, y + h)
   CADRES[c.rarete].forEach((t, i, a) => g.addColorStop(i / (a.length - 1), t))
   d.fillStyle = g
@@ -181,6 +181,14 @@ function dessinerCarte(d: Toile, { c, b, choisie, tuiles }: Prete, x: number, y:
   d.globalAlpha = 0.8
   d.fillText(lignes(d, c.univers === c.nom ? NOM_GENRE[c.genre].un : c.univers, 70 * u, 1)[0], x + 9 * u, y + h - 9.6 * u)
   d.restore()
+}
+
+/** Une carte dessinée sur une image transparente, pour la pièce en 3D. */
+export async function carteEnToile(c: Carte, largeur: number): Promise<HTMLCanvasElement> {
+  const p = await preparer(c), marge = Math.round(largeur * 0.02), t = Object.assign(document.createElement('canvas'), { width: largeur + marge * 2, height: Math.round((largeur * 88) / 63) + marge * 2 }), d = t.getContext('2d')!
+  await document.fonts.load(`640 40px ${TITRES}`).catch(() => {})
+  dessinerCarte(d, p, marge, marge, largeur, false)
+  return t
 }
 
 // ——— les trois affiches ———

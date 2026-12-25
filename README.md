@@ -14,6 +14,7 @@ Tes films, séries, jeux, mangas et animés, rangés sur de belles étagères. A
 - **Où le regarder** en France (données JustWatch, avec une clé TMDB), et un filtre sur ses abonnements.
 - **62 sagas dans l'ordre**, avec ce qui manque en gris ; certaines aussi dans l'ordre de l'histoire.
 - **Revu, refait** : chaque fois garde sa date et sa note. Et 20 trophées, en bronze, argent et or.
+- **Ta bibliothèque en 3D** : une pièce au coin du feu, tes étagères autour, ta vitrine au milieu. Un clic et la caméra t'emmène.
 - **Un combat de cartes** : 5 contre 5, 40 niveaux, 154 combos (Negan et Lucille…), et des boosters à thème.
 - **Une vraie collec' de cartes** : 101 sets à compléter avec chacun sa carte ultime, des cartes à fabriquer contre des éclats, une vitrine pour exposer les plus belles.
 - **La collec' récompense** : un titre fini donne un booster, dix titres notés un doré. Un mini-jeu, « Plus ou moins », et trois défis par jour font gagner des éclats.
@@ -40,6 +41,7 @@ Sur iPhone il n'y a pas de coque : la page tourne dans Safari, et la base est In
 | `src/modele.ts` | à quoi ressemble un titre, et les règles (passer à l'épisode suivant…) |
 | `src/catalogues/donnees/` | les catalogues et les cartes : des noms, des numéros et des adresses d'images, aucune image |
 | `src/cartes/` | les boosters : tirage, cartes, ouverture, sons, sets, vitrine, images à partager |
+| `src/piece/`, `src/ecrans/Piece.tsx` | la pièce en 3D (three.js) : textures, meubles, caméra, gestes |
 | `src/combat.ts`, `src/cartes/combos.ts` | les règles du combat et la liste des combos |
 | `src/sagas.ts`, `src/trophees.ts` | les sagas et les trophées |
 | `src/catalogues/idees.ts` | « Ça devrait te plaire » |
