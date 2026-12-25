@@ -3,7 +3,7 @@ name: Essai Windows
 on:
   push:
     branches: [essais]
-    paths: ['v2.exe', 'windows.mjs', '.github/workflows/windows.yml']
+    paths: ['v2.exe', 'windows.mjs', 'maj/**', 'maj-windows.mjs', '.github/workflows/windows.yml']
 permissions:
   contents: read
 concurrency:
@@ -56,6 +56,9 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force; exit 0
       - run: node windows.mjs v1
         timeout-minutes: 12
+      - if: always()
+        run: node maj-windows.mjs
+        timeout-minutes: 8
       - if: always()
         uses: actions/upload-artifact@v5
         with:

@@ -1,14 +1,10 @@
-// Le Microsoft Store connaît-il des affiches en hauteur pour les gros jeux absents de Steam ?
-const jeux = ['Genshin Impact', 'Minecraft', 'League of Legends', 'VALORANT', 'Fortnite', 'Roblox', 'Honkai: Star Rail', 'Zenless Zone Zero', 'Wuthering Waves', 'Rocket League', 'Fall Guys', 'Overwatch 2', 'World of Warcraft', 'Pokémon']
-const H = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }
-for (const j of jeux) {
-  try {
-    const r = await fetch(`https://www.microsoft.com/msstoreapiprod/api/autosuggest?market=fr-fr&sources=DCatAll-Products&filter=${encodeURIComponent('+ClientType:StoreWeb')}&counts=5&query=${encodeURIComponent(j)}`, { headers: H })
-    const t = await r.text(); let ids = []
-    try { ids = JSON.parse(t).ResultSets.flatMap((s) => s.Suggests).filter((s) => /Game/i.test(s.Source)).map((s) => ({ nom: s.Title, id: s.Metas.find((m) => m.Key === 'BigCatalogId')?.Value })) } catch { console.log('AUTO', j, r.status, t.slice(0, 200)); continue }
-    console.log('AUTO', j, '→', ids.map((x) => `${x.nom} (${x.id})`).join(' ; '))
-    if (!ids.length) continue
-    const c = await fetch(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.slice(0, 4).map((x) => x.id).join(',')}&market=FR&languages=fr-FR`, { headers: H }); const d = await c.json()
-    for (const p of d.Products ?? []) { const l = p.LocalizedProperties[0]; const im = l.Images.filter((i) => ['Poster', 'BoxArt', 'SuperHeroArt', 'TitledHeroArt', 'BrandedKeyArt', 'Logo'].includes(i.ImagePurpose)).map((i) => `${i.ImagePurpose} ${i.Width}x${i.Height} ${i.Uri}`); console.log('   ', p.ProductId, l.ProductTitle, '|', im.join(' | ')) }
-  } catch (e) { console.log('ERREUR', j, String(e)) }
+// des logos libres pour les gros jeux sans image
+const H = { 'User-Agent': 'MaCollec/2.0 (https://github.com/Guts25000/ma-collec)' }
+for (const q of ['Minecraft logo', 'Fortnite logo', 'Clash Royale logo', 'Roblox logo', 'Pokémon Sword Shield logo', 'Zenless Zone Zero logo', 'Clash of Clans logo']) {
+  const u = new URL('https://commons.wikimedia.org/w/api.php')
+  for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: 2, generator: 'search', gsrsearch: `${q} filetype:bitmap|drawing`, gsrnamespace: 6, gsrlimit: 12, prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: 960, iiextmetadatafilter: 'LicenseShortName' })) u.searchParams.set(k, v)
+  const r = await (await fetch(u, { headers: H })).json()
+  console.log('Q', q)
+  for (const p of (r.query?.pages ?? []).sort((a, b) => a.index - b.index)) { const i = p.imageinfo?.[0]; console.log('   ', p.title, `${i?.width}x${i?.height}`, i?.extmetadata?.LicenseShortName?.value, i?.thumburl?.split('?')[0]) }
+  await new Promise((s) => setTimeout(s, 900))
 }
