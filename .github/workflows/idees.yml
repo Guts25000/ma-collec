@@ -12,22 +12,26 @@ concurrency:
 jobs:
   idees:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        types: ['film', 'serie', 'jeu', 'manga anime']
     steps:
       - uses: actions/checkout@v6
       - uses: actions/checkout@v6
         with:
-          ref: main
+          ref: travail
           path: code
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: cd code && npm ci && (npx vite --port 1420 > ../vite.log 2>&1 &) && sleep 4
-      - run: cd idees && npm init -y > /dev/null && npm i playwright && npx playwright install --with-deps chromium && node generer.mjs
-        timeout-minutes: 25
+      - run: cd idees && npm init -y > /dev/null && npm i playwright && npx playwright install --with-deps chromium && node generer.mjs ${{ matrix.types }}
+        timeout-minutes: 30
       - if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: classiques
+          name: classiques-${{ strategy.job-index }}
           path: |
-            idees/classiques.json
-            idees/rapport.txt
+            idees/classiques-*.json
+            idees/rapport-*.txt

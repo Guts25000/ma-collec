@@ -1,21 +1,14 @@
-const UA = { 'User-Agent': 'MaCollec/2.0 (https://github.com/Guts25000/ma-collec)' }
-const api = async (l, p) => { const u = new URL(`https://${l}.wikipedia.org/w/api.php`); for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: 2, ...p })) u.searchParams.set(k, v); const r = await fetch(u, { headers: UA }); const t = await r.text(); try { return JSON.parse(t) } catch { return { erreur: r.status + ' ' + t.slice(0, 200) } } }
-const pause = (ms) => new Promise((r) => setTimeout(r, ms))
-const titres = ["Bienvenue chez les Ch'tis", 'Barbie (film)', 'Barbie (film, 2023)', 'Coco (film, 2017)', 'Coco (film)', 'Taxi (film, 1998)', 'Taxi (film)', 'Les Gardiens de la Galaxie (film)', "Star Wars, épisode V : L'Empire contre-attaque", 'Star Wars, épisode III : La Revanche des Sith', "Le Seigneur des anneaux : La Communauté de l'anneau", 'Le Seigneur des anneaux : Le Retour du roi', 'WALL-E', 'Spider-Man (film)', 'Spider-Man (film, 2002)', 'Valorant', 'Genshin Impact', 'Minecraft', 'League of Legends', "Harry Potter à l'école des sorciers (film)", 'Le Comte de Monte-Cristo (film, 2024)', 'The Legend of Zelda: Ocarina of Time', 'Pokémon Écarlate et Violet', 'Fortnite', 'Fortnite Battle Royale']
-const fr = await api('fr', { redirects: 1, prop: 'description|langlinks|pageprops', ppprop: 'wikibase_item', lllang: 'en', lllimit: 200, titles: titres.join('|') })
-console.log(JSON.stringify(fr.query?.redirects ?? fr))
-const en = []
-for (const p of fr.query?.pages ?? []) { const a = p.langlinks?.[0]?.title; if (a) en.push(a); console.log('FR', p.title, '|', p.description, '|', a, '|', p.pageprops?.wikibase_item, p.missing ? 'ABSENT' : '') }
-await pause(1000)
-const im = await api('en', { redirects: 1, prop: 'pageimages|images', piprop: 'thumbnail|name', pithumbsize: 500, pilicense: 'any', pilimit: 50, imlimit: 500, titles: en.join('|') })
-for (const p of im.query?.pages ?? []) console.log('EN', p.title, '|', p.pageimage, '|', p.thumbnail?.source?.slice(0, 160), '|', p.thumbnail?.width, p.thumbnail?.height, '| images:', (p.images ?? []).map((i) => i.title.replace('File:', '')).filter((x) => /\.(jpg|jpeg|png|webp)$/i.test(x)).slice(0, 12).join(' ; '))
-console.log(JSON.stringify(im.continue ?? im.erreur ?? ''))
-for (const q of ['Barbie', 'Coco', 'Taxi', "Bienvenue chez les Ch tis", 'Les Gardiens de la Galaxie', 'Valorant', 'Le Comte de Monte Cristo']) {
-  await pause(1200)
-  const theme = q === 'Valorant' ? 'video-games' : 'films'
-  const r = await api('fr', { generator: 'search', gsrsearch: `${q} articletopic:${theme}`, gsrlimit: 20, prop: 'description' })
-  console.log('CHERCHE', q, '→', (r.query?.pages ?? []).sort((a, b) => a.index - b.index).map((p) => `${p.title} [${p.description}]`).join(' ; ') || JSON.stringify(r).slice(0, 300))
-  await pause(1200)
-  const s = await api('fr', { generator: 'prefixsearch', gpssearch: `${q} (${theme === 'films' ? 'film' : 'jeu'}`, gpslimit: 10, prop: 'description' })
-  console.log('PREFIXE', q, '→', (s.query?.pages ?? []).sort((a, b) => a.index - b.index).map((p) => `${p.title} [${p.description}]`).join(' ; ') || JSON.stringify(s).slice(0, 300))
+// Le Microsoft Store connaît-il des affiches en hauteur pour les gros jeux absents de Steam ?
+const jeux = ['Genshin Impact', 'Minecraft', 'League of Legends', 'VALORANT', 'Fortnite', 'Roblox', 'Honkai: Star Rail', 'Zenless Zone Zero', 'Wuthering Waves', 'Rocket League', 'Fall Guys', 'Overwatch 2', 'World of Warcraft', 'Pokémon']
+const H = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }
+for (const j of jeux) {
+  try {
+    const r = await fetch(`https://www.microsoft.com/msstoreapiprod/api/autosuggest?market=fr-fr&sources=DCatAll-Products&filter=${encodeURIComponent('+ClientType:StoreWeb')}&counts=5&query=${encodeURIComponent(j)}`, { headers: H })
+    const t = await r.text(); let ids = []
+    try { ids = JSON.parse(t).ResultSets.flatMap((s) => s.Suggests).filter((s) => /Game/i.test(s.Source)).map((s) => ({ nom: s.Title, id: s.Metas.find((m) => m.Key === 'BigCatalogId')?.Value })) } catch { console.log('AUTO', j, r.status, t.slice(0, 200)); continue }
+    console.log('AUTO', j, '→', ids.map((x) => `${x.nom} (${x.id})`).join(' ; '))
+    if (!ids.length) continue
+    const c = await fetch(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids.slice(0, 4).map((x) => x.id).join(',')}&market=FR&languages=fr-FR`, { headers: H }); const d = await c.json()
+    for (const p of d.Products ?? []) { const l = p.LocalizedProperties[0]; const im = l.Images.filter((i) => ['Poster', 'BoxArt', 'SuperHeroArt', 'TitledHeroArt', 'BrandedKeyArt', 'Logo'].includes(i.ImagePurpose)).map((i) => `${i.ImagePurpose} ${i.Width}x${i.Height} ${i.Uri}`); console.log('   ', p.ProductId, l.ProductTitle, '|', im.join(' | ')) }
+  } catch (e) { console.log('ERREUR', j, String(e)) }
 }

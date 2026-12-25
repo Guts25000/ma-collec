@@ -60,7 +60,7 @@ Toy Story|1995
 Le Monde de Nemo|2003
 Les Indestructibles|2004
 Ratatouille|2007
-Wall-E|2008
+WALL-E|2008
 Là-haut|2009
 Vice-versa|2015
 Coco|2017
@@ -93,6 +93,54 @@ Everything Everywhere All at Once|2022
 Very Bad Trip|2009
 Will Hunting|1997
 The Truman Show|1998
+Spider-Man 2|2004
+Spider-Man: Homecoming|2017
+Spider-Man: Far From Home|2019
+Avengers|2012
+Captain America: Civil War|2016
+Thor: Ragnarok|2017
+Black Panther|2018
+Doctor Strange|2016
+Deadpool et Wolverine|2024
+Le Hobbit : Un voyage inattendu|2012
+300|2007
+Skyfall|2012
+Casino Royale|2006
+Mission impossible : Fallout|2018
+Fast and Furious|2001
+Kill Bill : Volume 1|2003
+Reservoir Dogs|1992
+Les Affranchis|1990
+Le Silence des agneaux|1991
+Le Prestige|2006
+Memento|2000
+Tenet|2020
+Il faut sauver le soldat Ryan|1998
+La Liste de Schindler|1993
+Le Pianiste|2002
+Léon|1994
+Le Cinquième Élément|1997
+Les Visiteurs|1993
+Le Père Noël est une ordure|1982
+La Grande Vadrouille|1966
+Les Bronzés|1978
+La Cité de la peur|1994
+Nos jours heureux|2006
+Monstres et Cie|2001
+Aladdin|1992
+La Reine des neiges|2013
+Moi, moche et méchant|2010
+Le Grinch|2000
+Maman, j'ai raté l'avion !|1990
+L'Étrange Noël de monsieur Jack|1993
+Sixième Sens|1999
+World War Z|2013
+Je suis une légende|2007
+Scream|1996
+Hérédité|2018
+A Silent Voice|2016
+Super Mario Bros. le film|2023
+Minecraft, le film|2025
 `)
 export const serie = l(`
 Breaking Bad|2008
@@ -163,6 +211,26 @@ Teen Wolf|2011
 The Vampire Diaries|2009
 Miraculous|2015
 Adolescence|2025
+Mandalorian|2019
+Marvel's The Punisher|2017
+Agents of S.H.I.E.L.D.|2013
+Fear the Walking Dead|2015
+The Walking Dead: The Ones Who Live|2024
+Star Wars: The Clone Wars|2008
+Gravity Falls|2012
+Adventure Time|2010
+BoJack Horseman|2014
+Family Guy|1999
+Love, Death & Robots|2019
+The Haunting of Hill House|2018
+Mindhunter|2017
+Ozark|2017
+Suits|2011
+Un gars, une fille|1999
+Hero Corp|2008
+Dix pour cent|2015
+Skins|2007
+Misfits|2009
 `)
 export const jeu = l(`
 Minecraft|2011
@@ -247,7 +315,7 @@ Lethal Company|2023
 R.E.P.O.|2025
 PEAK|2025
 Phasmophobia|2020
-Valheim|2021
+Valheim
 Sea of Thieves
 No Man's Sky|2016
 Black Myth: Wukong|2024
@@ -270,6 +338,59 @@ Dying Light|2015
 Euro Truck Simulator 2|2012
 EA SPORTS FC 25
 Forza Horizon 5|2021
+Honkai: Star Rail|2023
+Zenless Zone Zero|2024
+Wuthering Waves|2024
+Roblox|2006
+Clash Royale|2016
+Brawl Stars|2018
+Pokémon Épée et Bouclier|2019
+Légendes Pokémon : Arceus|2022
+Pokémon GO|2016
+Super Mario Bros. Wonder|2023
+Luigi's Mansion 3|2019
+Splatoon 3|2022
+Mario Kart World|2025
+Donkey Kong Bananza|2025
+Metroid Dread|2021
+Grand Theft Auto: San Andreas|2004
+Uncharted 4: A Thief's End|2016
+Ratchet and Clank: Rift Apart|2021
+Shadow of the Colossus|2005
+Resident Evil 7 Biohazard
+SILENT HILL 2|2024
+Dead by Daylight|2016
+Geometry Dash|2014
+Garry's Mod|2006
+Human: Fall Flat|2016
+Overcooked! 2|2018
+Schedule I|2025
+HELLDIVERS 2|2024
+ARC Raiders|2025
+World of Warcraft|2004
+Diablo IV
+Dofus|2004
+Rayman Legends|2013
+Rayman Origins
+Dishonored|2012
+Control Ultimate Edition
+Alan Wake 2|2023
+Mafia: Definitive Edition|2020
+Sifu
+Firewatch|2016
+The Stanley Parable: Ultra Deluxe|2022
+Risk of Rain 2|2020
+Factorio|2020
+Satisfactory|2024
+RimWorld|2018
+Hearts of Iron IV|2016
+Sid Meier's Civilization VI|2016
+Les Sims 4|2014
+Tomb Raider|2013
+Death Stranding|2019
+The Forest|2018
+Sons Of The Forest|2024
+Palworld
 `)
 export const manga = l(`
 One Piece|1997
@@ -332,7 +453,7 @@ Fullmetal Alchemist: Brotherhood|2009
 One Piece|1999
 Naruto|2002
 Naruto Shippuden|2007
-Demon Slayer|2019
+Demon Slayer: Kimetsu no Yaiba|2019
 Jujutsu Kaisen|2020
 Hunter x Hunter|2011
 My Hero Academia|2016
@@ -344,7 +465,7 @@ Dandadan|2024
 Vinland Saga|2019
 Cyberpunk: Edgerunners|2022
 Steins;Gate|2011
-Code Geass|2006
+Code Geass: Lelouch of the Rebellion|2006
 Cowboy Bebop|1998
 Neon Genesis Evangelion|1995
 Dragon Ball|1986
