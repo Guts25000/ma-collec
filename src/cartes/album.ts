@@ -5,6 +5,7 @@ import { boite, useBoite } from '../donnees/etat'
 import type { Objet } from '../donnees/stockage'
 import { identifiant, type Titre } from '../modele'
 import type { SetDeCartes } from './sets'
+import type { Theme } from './themes'
 import { poidsSelon, PRIX, RARETES, tirer, toutesLesCartes, type Carte, type Rarete } from './cartes'
 
 /** un booster toutes les 3 minutes, même appli fermée… */
@@ -23,9 +24,10 @@ interface Compteur {
   /** le mini-jeu : éclats gagnés en tout, le jour en cours, ce qu'il a rapporté ce jour-là, le record */
   jeu: number; jeuJour: string; jeuDuJour: number; jeuRecord: number
   /** les défis : le jour en cours, ce qui a été fait ce jour-là, ceux déjà payés (un bit chacun), et les dorés gagnés en les finissant tous */
+  combat: number
   jour: string; jourOuverts: number; jourSerie: number; defisPris: number; doresDefis: number
 }
-const CHAMPS = ['ouverts', 'sansLegendaire', 'depense', 'offertsPris', 'doresPris', 'jeu', 'jeuDuJour', 'jeuRecord', 'jourOuverts', 'jourSerie', 'defisPris', 'doresDefis'] as const
+const CHAMPS = ['ouverts', 'sansLegendaire', 'depense', 'offertsPris', 'doresPris', 'jeu', 'jeuDuJour', 'jeuRecord', 'jourOuverts', 'jourSerie', 'defisPris', 'doresDefis', 'combat'] as const
 export interface Possedee { n: number; le: string; vue: boolean }
 
 function lireCompteur(objets: Objet[]): Compteur | null {
@@ -35,7 +37,7 @@ function lireCompteur(objets: Objet[]): Compteur | null {
   return { ...(Object.fromEntries(CHAMPS.map((c) => [c, Number(d[c]) || 0])) as Omit<Compteur, 'depuis' | 'jeuJour' | 'jour'>), depuis: Number(d.depuis) || Date.now(), jeuJour: String(d.jeuJour ?? ''), jour: String(d.jour ?? '') }
 }
 /** les trois premiers sont offerts */
-const depart = (): Compteur => ({ depuis: Date.now() - 3 * ATTENTE, ouverts: 0, sansLegendaire: 0, depense: 0, offertsPris: 0, doresPris: 0, jeu: 0, jeuJour: '', jeuDuJour: 0, jeuRecord: 0, jour: '', jourOuverts: 0, jourSerie: 0, defisPris: 0, doresDefis: 0 })
+const depart = (): Compteur => ({ depuis: Date.now() - 3 * ATTENTE, ouverts: 0, sansLegendaire: 0, depense: 0, offertsPris: 0, doresPris: 0, jeu: 0, jeuJour: '', jeuDuJour: 0, jeuRecord: 0, jour: '', jourOuverts: 0, jourSerie: 0, defisPris: 0, doresDefis: 0, combat: 0 })
 const aujourdhui = () => new Date().toLocaleDateString('sv-SE')
 /** À minuit, les défis repartent de zéro. */
 const duJour = (c: Compteur): Compteur => (c.jour === aujourdhui() ? c : { ...c, jour: aujourdhui(), jourOuverts: 0, jourSerie: 0, defisPris: 0 })
@@ -134,7 +136,7 @@ export function useEclats(cartes: Carte[] | null, album: Map<string, Possedee>):
   return useMemo(() => (cartes ? eclats(cartes, album, objets) : 0), [cartes, album, objets])
 }
 
-export interface Tirage { cartes: { carte: Carte; nouvelle: boolean; n: number }[]; dore: boolean; meilleure: Rarete; /** combien de boosters ouverts d'un coup */ boosters?: number; /** une carte fabriquée ou un set complété : pas de paquet à déchirer */ sansPaquet?: boolean }
+export interface Tirage { cartes: { carte: Carte; nouvelle: boolean; n: number }[]; dore: boolean; meilleure: Rarete; /** combien de boosters ouverts d'un coup */ boosters?: number; theme?: Theme; /** une carte fabriquée ou un set complété : pas de paquet à déchirer */ sansPaquet?: boolean }
 /** le booster en cours d'ouverture, affiché par-dessus tout le reste */
 export const ouverture = boite<Tirage | null>(null)
 export const useOuverture = () => useBoite(ouverture)
@@ -238,6 +240,42 @@ export async function fabriquer(carte: Carte): Promise<Tirage | null> {
 export async function recupererUltime(set: SetDeCartes): Promise<Tirage | null> {
   if (possede(set.ultime.cle) || !set.cartes.every((c) => possede(c.cle))) return null
   return recevoirCarte(set.ultime, {})
+}
+
+// ——— les boosters à thème ———
+
+export async function ouvrirTheme(theme: Theme): Promise<Tirage | null> {
+  const objets = tousLesObjets(), album = new Map(objets.filter((o) => o.sorte === 'carte' && !o.supprime).map(lireCarte)), toutes = await toutesLesCartes()
+  const c = duJour(lireCompteur(objets) ?? depart())
+  if (eclats(toutes, album, objets) < theme.prix) return null
+  const voulues = new Set(profilActuel().voulues.filter((x) => !album.has(x)))
+  const prises = tirer(theme.cartes, { sansLegendaire: c.sansLegendaire, poids: poidsAvec(() => 1, voulues) }), le = new Date().toISOString()
+  const resultat = prises.map((carte) => { const avant = album.get(carte.cle); return { carte, nouvelle: !avant, n: (avant?.n ?? 0) + 1 } })
+  await changerObjets([
+    { id: ID, sorte: 'boosters', donnees: { ...c, ouverts: c.ouverts + 1, jourOuverts: c.jourOuverts + 1, depense: c.depense + theme.prix, sansLegendaire: prises.some((x) => x.rarete >= 5) ? 0 : c.sansLegendaire + 1 } },
+    ...resultat.map(({ carte, n }) => ({ id: idCarte(carte.cle), sorte: 'carte' as const, donnees: { cle: carte.cle, n, le: album.get(carte.cle)?.le ?? le, vue: album.get(carte.cle)?.vue ?? false } })),
+  ])
+  return { cartes: resultat, dore: false, boosters: 1, theme, meilleure: prises.at(-1)!.rarete }
+}
+
+// ——— le combat ———
+
+/** Le nombre de niveaux gagnés. */
+export function useNiveau(): number {
+  const objets = useObjets()
+  return useMemo(() => lireCompteur(objets)?.combat ?? 0, [objets])
+}
+/** Un niveau gagné paie une seule fois ; un boss donne en plus un booster doré. */
+export async function gagnerCombat(niveau: number, eclatsGagnes: number, boss: boolean): Promise<boolean> {
+  const c = lireCompteur(tousLesObjets()) ?? depart()
+  if (niveau !== c.combat + 1) return false
+  await changerObjets([{ id: ID, sorte: 'boosters', donnees: { ...c, combat: niveau, jeu: c.jeu + eclatsGagnes, doresDefis: c.doresDefis + (boss ? 1 : 0) } }])
+  return true
+}
+/** Les chiffres pour les trophées. */
+export function useCompteurs() {
+  const objets = useObjets()
+  return useMemo(() => { const c = lireCompteur(objets); return { ouverts: c?.ouverts ?? 0, record: c?.jeuRecord ?? 0, combat: c?.combat ?? 0 } }, [objets])
 }
 
 /** le mini-jeu ne remplace pas les boosters : au-delà, on joue pour le record */

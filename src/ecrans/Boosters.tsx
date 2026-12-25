@@ -1,11 +1,12 @@
 /** Les boosters qui t'attendent, posés sur leur étagère, et l'album de tes cartes. */
-import { Check, ChevronRight, Gem, Gift, ImagePlus, Maximize2, Minus, Plus, Scale, Star, Search, Volume2, VolumeX, X } from 'lucide-react'
+import { Check, ChevronRight, Gem, Gift, ImagePlus, Maximize2, Minus, Plus, Scale, Star, Search, Swords, Volume2, VolumeX, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { ATTENTE, marquerVues, NOTES_POUR_UN_DORE, prendreDefi, PRIX_DEFI, PRIX_DORE, RESERVE, useAlbum, useBoosters, useCartes, useDefis, useEclats, useJeu, useOfferts, VOULUES, type Possedee } from '../cartes/album'
+import { ATTENTE, marquerVues, NOTES_POUR_UN_DORE, prendreDefi, PRIX_DEFI, PRIX_DORE, RESERVE, useAlbum, useBoosters, useCartes, useDefis, useEclats, useJeu, useNiveau, useOfferts, VOULUES, type Possedee } from '../cartes/album'
 import { CartePenchee, ICONE_GENRE } from '../cartes/Carte'
 import { CarteEnGrand } from '../cartes/CarteEnGrand'
 import { NIVEAUX, NOM_GENRE, PATIENCE, RARETES, type Carte as Donnees, type Genre, type Rarete } from '../cartes/cartes'
-import { lancerBooster } from '../cartes/Ouverture'
+import { themesDe } from '../cartes/themes'
+import { lancerBooster, lancerTheme } from '../cartes/Ouverture'
 import { Paquet } from '../cartes/Paquet'
 import { Vitrine } from '../cartes/Vitrine'
 import { basculerSons } from '../cartes/sons'
@@ -15,7 +16,7 @@ import { ouvrirMenu } from '../composants/menu'
 import { Chat } from '../composants/Chat'
 import { Defilant } from '../composants/Defilant'
 import { Page } from '../composants/Page'
-import { useProfil, useReglage } from '../donnees/collection'
+import { useCollection, useProfil, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { simplifier } from '../modele'
 import { CaseAlbum, TuileSet, useSets } from './Sets'
@@ -32,6 +33,7 @@ export function Boosters() {
       actions={<button className="rond" aria-label={sons ? 'Couper le son' : 'Remettre le son'} title={sons ? 'Couper le son' : 'Remettre le son'} onClick={basculerSons}>{sons ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}</button>}>
       <Presentoir cartes={cartes} album={album} />
       <Gains eclats={useEclats(cartes, album)} />
+      {cartes && <Themes cartes={cartes} album={album} />}
       <Defis />
       {cartes && <Recherchees cartes={cartes} album={album} />}
       <Vitrine invite />
@@ -44,7 +46,7 @@ export function Boosters() {
 /** D'où viennent les boosters et les éclats : ta vraie collec', et le mini-jeu. */
 function Gains({ eclats }: { eclats: number }) {
   const { versDore } = useOfferts()
-  const { record, reste } = useJeu()
+  const { record, reste } = useJeu(), niveau = useNiveau()
   const encore = NOTES_POUR_UN_DORE - versDore
   return (
     <section className="gains">
@@ -56,6 +58,11 @@ function Gains({ eclats }: { eclats: number }) {
       <a className="carte gain-jeu" href="#/plus-ou-moins">
         <Scale aria-hidden="true" />
         <div><h3>Plus ou moins</h3><p className="doux">Deux affiches, une question. {reste > 0 ? <>Encore <span className="chiffres">{reste}</span> éclats à gagner aujourd'hui.</> : 'Éclats du jour tous gagnés, reste le record.'}{record > 0 && <> Ton record&nbsp;: <span className="chiffres">{record}</span>.</>}</p></div>
+        <ChevronRight aria-hidden="true" />
+      </a>
+      <a className="carte gain-jeu gain-combat" href="#/combat">
+        <Swords aria-hidden="true" />
+        <div><h3>Combat</h3><p className="doux">Cinq de tes cartes contre une équipe. {niveau ? `Prochain\u00a0: niveau ${niveau + 1}.` : 'Negan avec sa batte, Po avec le Parchemin du Dragon… trouve les combos.'}</p></div>
         <ChevronRight aria-hidden="true" />
       </a>
       <p className="gain-eclats"><Gem aria-hidden="true" /> <b className="chiffres">{eclats.toLocaleString('fr-FR')}</b> éclat{eclats > 1 ? 's' : ''} <span className="doux">pour un booster doré, ou pour fabriquer une carte qui te manque.</span></p>
@@ -82,6 +89,31 @@ function Combien({ max, pret }: { max: number; pret: boolean }) {
       <input type="range" id="combien-barre" aria-label="Nombre de boosters à ouvrir" min={1} max={max} value={n} onChange={(e) => choisir(Number(e.target.value))} style={{ '--p': (n - 1) / (max - 1) } as CSSProperties} />
       <button className="bouton fort" disabled={!pret}>{n === max ? `Ouvrir les ${n}` : n > 1 ? `Ouvrir ${n} boosters` : 'Ouvrir 1 booster'}</button>
     </form>
+  )
+}
+
+/** Un booster rien que sur les animés, ou rien que sur The Walking Dead. Ceux de tes univers passent devant. */
+function Themes({ cartes, album }: { cartes: Donnees[]; album: Map<string, Possedee> }) {
+  const eclats = useEclats(cartes, album), titres = useCollection()
+  const themes = useMemo(() => {
+    const noms = titres.flatMap((t) => [t.titre, t.titre_original]).flatMap((n) => (n ? [simplifier(n)] : []))
+    const aimes = (cle: string) => noms.filter((n) => n === cle || n.startsWith(`${cle} `)).length
+    const [types, univers] = [themesDe(cartes).slice(0, 4), themesDe(cartes).slice(4)]
+    return [...types, ...univers.map((t, i) => ({ t, p: aimes(t.cle) * 100 - i })).sort((a, b) => b.p - a.p).map((x) => x.t)]
+  }, [cartes, titres])
+  return (
+    <section>
+      <div className="titre-section"><h2>Boosters à thème</h2><p className="doux chiffres">Tu as {eclats.toLocaleString('fr-FR')} éclats</p></div>
+      <Defilant nom="Boosters à thème" className="themes">
+        {themes.map((t) => (
+          <button key={t.cle} className="theme" disabled={eclats < t.prix} onClick={() => void lancerTheme(t)} aria-label={`Booster ${t.nom}, ${t.prix} éclats${eclats < t.prix ? ', pas encore assez' : ''}`}>
+            <CartePenchee force={10}><Paquet theme={t} /></CartePenchee>
+            <span className="theme-prix chiffres"><Gem aria-hidden="true" /> {t.prix}</span>
+            <span className="doux chiffres">{t.cartes.filter((c) => album.has(c.cle)).length} / {t.cartes.length}</span>
+          </button>
+        ))}
+      </Defilant>
+    </section>
   )
 }
 

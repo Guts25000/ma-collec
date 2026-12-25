@@ -10,6 +10,11 @@ Tes films, séries, jeux, mangas et animés, rangés sur de belles étagères. A
 - **Une fiche complète** : résumé, personnages, acteurs et voix françaises, note, avis, progression, dates.
 - **Un catalogue à parcourir pour chaque type** : 12 000 films, 10 000 séries, 11 000 jeux, 4 800 mangas et 5 000 animés, avec genres, années, tri, recherche et ajout d'un clic.
 - **Des boosters** : un toutes les 3 minutes, à ouvrir un par un ou tous d'un coup, 6 cartes parmi 1 800 (œuvres, personnages, objets, lieux), six raretés, un album, et des boosters dorés contre les doublons.
+- **Les épisodes un par un**, repliés sur la fiche, et une alerte sur l'accueil quand un nouveau sort.
+- **Où le regarder** en France (données JustWatch, avec une clé TMDB), et un filtre sur ses abonnements.
+- **62 sagas dans l'ordre**, avec ce qui manque en gris ; certaines aussi dans l'ordre de l'histoire.
+- **Revu, refait** : chaque fois garde sa date et sa note. Et 20 trophées, en bronze, argent et or.
+- **Un combat de cartes** : 5 contre 5, 40 niveaux, 154 combos (Negan et Lucille…), et des boosters à thème.
 - **Une vraie collec' de cartes** : 101 sets à compléter avec chacun sa carte ultime, des cartes à fabriquer contre des éclats, une vitrine pour exposer les plus belles.
 - **La collec' récompense** : un titre fini donne un booster, dix titres notés un doré. Un mini-jeu, « Plus ou moins », et trois défis par jour font gagner des éclats.
 - **Ça devrait te plaire** : des idées du catalogue selon tes notes, avec la raison à chaque fois. Le calcul se fait sur l'appareil.
@@ -35,6 +40,8 @@ Sur iPhone il n'y a pas de coque : la page tourne dans Safari, et la base est In
 | `src/modele.ts` | à quoi ressemble un titre, et les règles (passer à l'épisode suivant…) |
 | `src/catalogues/donnees/` | les catalogues et les cartes : des noms, des numéros et des adresses d'images, aucune image |
 | `src/cartes/` | les boosters : tirage, cartes, ouverture, sons, sets, vitrine, images à partager |
+| `src/combat.ts`, `src/cartes/combos.ts` | les règles du combat et la liste des combos |
+| `src/sagas.ts`, `src/trophees.ts` | les sagas et les trophées |
 | `src/catalogues/idees.ts` | « Ça devrait te plaire » |
 | `src/rangement.ts` | les étagères et la place de chaque livre |
 | `src/ecrans/` | un fichier par écran : Accueil, Bibliotheque, Fiche, Calendrier, Compte… |

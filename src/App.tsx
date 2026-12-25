@@ -7,6 +7,7 @@ import { Avatar } from './composants/Avatar'
 import { Feuilles } from './composants/Feuilles'
 import { ICONE_TYPE } from './composants/icones'
 import { Gagne } from './composants/Gagne'
+import { GagneTrophee } from './composants/Trophees'
 import { MenuFlottant } from './composants/menu'
 import { ouvrirRecherche, Recherche } from './composants/Recherche'
 import { useNombrePrets } from './cartes/album'
@@ -19,10 +20,12 @@ import { Bibliotheque, derniereBiblio } from './ecrans/Bibliotheque'
 import { Boosters } from './ecrans/Boosters'
 import { Calendrier } from './ecrans/Calendrier'
 import { Catalogue, dernierCatalogue } from './ecrans/Catalogue'
+import { Combat } from './ecrans/Combat'
 import { Collec } from './ecrans/Collec'
 import { Compte } from './ecrans/Compte'
 import { Fiche } from './ecrans/Fiche'
 import { PlusOuMoins } from './ecrans/PlusOuMoins'
+import { Sagas } from './ecrans/Sagas'
 import { Sets } from './ecrans/Sets'
 import { Reglages } from './ecrans/Reglages'
 import { Retro } from './ecrans/Retro'
@@ -70,6 +73,8 @@ export function App() {
         {route.ecran === 'compte' && <Compte />}
         {route.ecran === 'reglages' && <Reglages />}
         {route.ecran === 'tirage' && <Tirage />}
+        {route.ecran === 'combat' && <Combat />}
+        {route.ecran === 'sagas' && <Sagas key={route.detail} cle={route.detail} />}
         {route.ecran === 'plus-ou-moins' && <PlusOuMoins />}
         {route.ecran === 'retro' && <Retro key={route.detail} annee={Number(route.detail) || new Date().getFullYear()} />}
       </main>
@@ -81,6 +86,7 @@ export function App() {
       <MenuFlottant />
       <Annonces />
       <Gagne />
+      <GagneTrophee />
     </div>
   )
 }
@@ -116,8 +122,8 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
       <ul>
         <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage' || ecran === 'retro'} />
         <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />
-        <Lien adresse={`#/catalogue/${typeCatalogue}`} nom="Catalogue" Icone={Compass} actif={ecran === 'catalogue'} />
-        <Lien adresse="#/boosters" nom="Boosters" Icone={GalleryVerticalEnd} actif={ecran === 'boosters' || ecran === 'plus-ou-moins'} pastille={prets} />
+        <Lien adresse={`#/catalogue/${typeCatalogue}`} nom="Catalogue" Icone={Compass} actif={ecran === 'catalogue' || ecran === 'sagas'} />
+        <Lien adresse="#/boosters" nom="Boosters" Icone={GalleryVerticalEnd} actif={['boosters', 'plus-ou-moins', 'combat'].includes(ecran)} pastille={prets} />
         <Lien adresse="#/calendrier" nom="Calendrier" Icone={CalendarDays} actif={ecran === 'calendrier'} />
       </ul>
       <h2 id="menu-biblio">Bibliothèques</h2>
@@ -143,8 +149,8 @@ function BarreBas({ ecran }: { ecran: Ecran }) {
   const onglets: [string, string, LucideIcon, Ecran[]][] = [
     ['#/', 'Accueil', House, ['accueil', 'tirage', 'retro', 'calendrier']],
     [`#/biblio/${biblio}`, 'Étagères', Library, ['biblio', 'collec', 'fiche']],
-    ['#/ajouter', 'Ajouter', Plus, ['ajouter', 'catalogue']],
-    ['#/boosters', 'Boosters', GalleryVerticalEnd, ['boosters', 'plus-ou-moins']],
+    ['#/ajouter', 'Ajouter', Plus, ['ajouter', 'catalogue', 'sagas']],
+    ['#/boosters', 'Boosters', GalleryVerticalEnd, ['boosters', 'plus-ou-moins', 'combat']],
     ['#/compte', 'Compte', CircleUserRound, ['compte', 'reglages']],
   ]
   return (

@@ -5,6 +5,7 @@ import { activites, cleJour, ilYA, raconter } from '../activite'
 import { imageVersAffiche } from '../composants/actions'
 import { annoncer } from '../composants/annonces'
 import { ouvrirFeuille } from '../composants/fenetre'
+import { Trophees } from '../composants/Trophees'
 import { Vitrine } from '../cartes/Vitrine'
 import { Avatar } from '../composants/Avatar'
 import { ICONE_TYPE } from '../composants/icones'
@@ -64,6 +65,7 @@ export function Compte() {
       <Chiffres titres={titres} />
       {annees.length > 0 && <p className="retros">{annees.map((a) => <a key={a} className="puce" href={`#/retro/${a}`}><span><Play aria-hidden="true" /> Rétro {a}</span></a>)}</p>}
       <Top titres={titres} />
+      <Trophees />
       <Vitrine />
       <div className="compte-colonnes">
         <Activite titres={titres} />

@@ -105,17 +105,32 @@ export async function autresImages(t: Titre, cleTmdb: string | null, signal?: Ab
   }
 }
 
-/** Le prochain épisode d'une série ou d'un animé, s'il est annoncé. */
-export async function prochainEpisode(t: Titre, signal?: AbortSignal): Promise<{ le: string; nom: string } | null> {
+export interface Sorties { prochain: { le: string; nom: string } | null; /** le dernier épisode sorti */ dernier: { le: string; s: number; n: number; titre: string | null } | null }
+
+/** Le prochain épisode d'une série ou d'un animé, et le dernier sorti. */
+export async function sortiesEpisodes(t: Titre, signal?: AbortSignal): Promise<Sorties> {
   if (t.source_api === 'tvmaze') {
-    const s = await json<{ _embedded?: { nextepisode?: { airdate: string; season: number; number: number | null } } }>(`https://api.tvmaze.com/shows/${t.id_api}?embed=nextepisode`, { signal })
-    const e = s._embedded?.nextepisode
-    return e ? { le: e.airdate, nom: `Saison ${e.season}${e.number ? `, épisode ${e.number}` : ''}` } : null
+    type E = { airdate: string; season: number; number: number | null; name: string }
+    const s = await json<{ _embedded?: { nextepisode?: E; previousepisode?: E } }>(`https://api.tvmaze.com/shows/${t.id_api}?embed[]=nextepisode&embed[]=previousepisode`, { signal })
+    const e = s._embedded?.nextepisode, p = s._embedded?.previousepisode
+    return { prochain: e ? { le: e.airdate, nom: `Saison ${e.season}${e.number ? `, épisode ${e.number}` : ''}` } : null, dernier: p?.number ? { le: p.airdate, s: p.season, n: p.number, titre: /^episode \d+$/i.test(p.name) ? null : p.name } : null }
   }
   if (t.source_api === 'anilist' && t.type === 'anime') {
     const m = await anilist<{ nextAiringEpisode: { airingAt: number; episode: number } | null }>('query ($id: Int) { Media(id: $id) { nextAiringEpisode { airingAt episode } } }', t.id_api!, signal)
-    const e = m?.nextAiringEpisode
-    return e ? { le: new Date(e.airingAt * 1000).toISOString().slice(0, 10), nom: `Épisode ${e.episode}` } : null
+    const e = m?.nextAiringEpisode, jour = (s: number) => new Date(s * 1000).toISOString().slice(0, 10)
+    // un épisode par semaine : le précédent est sorti sept jours avant
+    return e ? { prochain: { le: jour(e.airingAt), nom: `Épisode ${e.episode}` }, dernier: e.episode > 1 ? { le: jour(e.airingAt - 7 * 86400), s: 1, n: e.episode - 1, titre: null } : null } : { prochain: null, dernier: null }
   }
-  return null
+  return { prochain: null, dernier: null }
+}
+
+/** Les épisodes d'un animé : AniList ne connaît leur nom que s'ils sont chez Crunchyroll. */
+export async function episodesAnilist(t: Titre, signal?: AbortSignal): Promise<{ n: number; titre: string | null; le: string | null }[] | null> {
+  const m = await anilist<{ episodes: number | null; streamingEpisodes: { title: string }[]; nextAiringEpisode: { episode: number } | null; airingSchedule: { nodes: { episode: number; airingAt: number }[] } }>(
+    'query ($id: Int) { Media(id: $id) { episodes streamingEpisodes { title } nextAiringEpisode { episode } airingSchedule(notYetAired: true, perPage: 25) { nodes { episode airingAt } } } }', t.id_api!, signal)
+  const total = m?.episodes ?? t.total ?? (m?.nextAiringEpisode ? m.nextAiringEpisode.episode + (m.airingSchedule.nodes.length || 1) - 1 : 0)
+  if (!m || total < 2) return null
+  const noms = new Map(m.streamingEpisodes.flatMap((e) => { const x = e.title.match(/^Episode (\d+)(?:\.0)?\s*[-–:]\s*(.+)$/i); return x ? [[Number(x[1]), x[2].trim()] as const] : [] }))
+  const dates = new Map(m.airingSchedule.nodes.map((n) => [n.episode, new Date(n.airingAt * 1000).toISOString().slice(0, 10)]))
+  return Array.from({ length: total }, (_, i) => ({ n: i + 1, titre: noms.get(i + 1) ?? null, le: dates.get(i + 1) ?? null }))
 }

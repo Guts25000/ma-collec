@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { GrandLivre } from '../composants/livre/GrandLivre'
 import { teinteFiche } from '../composants/teintes'
 import { modifier, useCollection } from '../donnees/collection'
+import { useSurMesAbonnements } from '../donnees/plateformes'
 import { NOM_TYPE, presentation, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { aller, retour } from '../route'
 
 export function Tirage() {
-  const aFaire = useCollection().filter((t) => t.statut === 'a_faire')
+  const chezMoi = useSurMesAbonnements(), [abonnes, setAbonnes] = useState(false)
+  const tous = useCollection().filter((t) => t.statut === 'a_faire'), chez = tous.filter((t) => chezMoi?.has(t.id)), aFaire = abonnes && chez.length ? chez : tous
   const [type, setType] = useState<TypeOeuvre | null>(null)
   const [tour, setTour] = useState(0)
   const [vus, setVus] = useState<string[]>([])
@@ -19,7 +21,7 @@ export function Tirage() {
     const neufs = possibles.filter((t) => !vus.includes(t.id))
     const pioche = neufs.length ? neufs : possibles.filter((t) => t.id !== vus.at(-1))
     return pioche[Math.floor(Math.random() * pioche.length)] ?? possibles[0]
-  }, [tour, type])
+  }, [tour, type, abonnes])
 
   const presents = TYPES.filter((x) => aFaire.some((t) => t.type === x))
 
@@ -42,6 +44,7 @@ export function Tirage() {
       {presents.length > 1 && (
         <div className="puces" role="group" aria-label="Piocher dans">
           <button className="puce" aria-pressed={!type} onClick={() => setType(null)}><span>Tout</span></button>
+          {chez.length > 0 && <button className="puce" aria-pressed={abonnes} onClick={() => { setType(null); setAbonnes(!abonnes) }}><span>Sur mes abonnements</span></button>}
           {presents.map((x) => <button key={x} className="puce" data-type={x} aria-pressed={type === x} onClick={() => setType(x)}><span>{NOM_TYPE[x].plusieurs}</span></button>)}
         </div>
       )}

@@ -3,7 +3,8 @@ import { ChevronsRight, FastForward, Library, Star, Volume2, VolumeX, X } from '
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
 import { useProfil, useReglage } from '../donnees/collection'
 import { aller, routeActuelle } from '../route'
-import { ouverture, ouvrirBooster, useBoosters, useOuverture, type Tirage } from './album'
+import type { Theme } from './themes'
+import { ouverture, ouvrirBooster, ouvrirTheme, useBoosters, useOuverture, type Tirage } from './album'
 import { Carte, CartePenchee, preparerImage, Recto, Verso } from './Carte'
 import { CarteEnGrand } from './CarteEnGrand'
 import { NIVEAUX, NOM_GENRE, RARETES, type Carte as Donnees } from './cartes'
@@ -21,6 +22,14 @@ export async function lancerBooster(dore = false, combien = 1) {
   if (!t) return
   // celles qu'on verra en premier, et celles où l'on peut sauter
   for (const { carte } of t.cartes.filter((x, i) => i < 8 || x.carte.rarete >= 5).slice(0, 30)) void preparerImage(carte)
+  ouverture.changer(t)
+}
+
+export async function lancerTheme(theme: Theme) {
+  reveillerSons()
+  const t = await ouvrirTheme(theme)
+  if (!t) return
+  for (const { carte } of t.cartes) void preparerImage(carte)
   ouverture.changer(t)
 }
 
@@ -60,7 +69,7 @@ function Scene({ t }: { t: Tirage }) {
   const jeter: Etincelles['jeter'] = useCallback((...a) => moteur.current?.jeter(...a), [])
 
   return (
-    <dialog ref={boite} className={`ouverture phase-${phase}`} aria-label={t.sansPaquet ? 'Ta nouvelle carte' : "Ouverture d'un booster"} style={{ ...robeDe(ouverts - 1, t.dore), '--lueur': RARETES[t.meilleure].couleur } as CSSProperties}
+    <dialog ref={boite} className={`ouverture phase-${phase}`} aria-label={t.sansPaquet ? 'Ta nouvelle carte' : "Ouverture d'un booster"} style={{ ...robeDe(ouverts - 1, t.dore, t.theme), '--lueur': RARETES[t.meilleure].couleur } as CSSProperties}
       // Échap ne jette rien : les cartes sont déjà à toi, on passe juste au bilan
       onCancel={(e) => { e.preventDefault(); if (phase === 'bilan') fermer(); else setPhase('bilan') }}>
       <span className="ouverture-halo" aria-hidden="true" />
@@ -146,9 +155,9 @@ function ADechirer({ t, robe, jeter, suite }: { t: Tirage; robe: number; jeter: 
         onPointerDown={(e) => { reveillerSons(); e.currentTarget.setPointerCapture(e.pointerId); geste.current = { x0: e.clientX, sens: 0, p: 0 } }} onPointerMove={bouger} onPointerUp={lacher} onPointerCancel={lacher}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reveillerSons(); void terminer(0, 1) } }}>
         <CartePenchee force={9}>
-          <span className="dechire-bas"><Paquet n={robe} dore={t.dore} /></span>
-          <span className="dechire-reste"><Paquet n={robe} dore={t.dore} /></span>
-          <span className="dechire-lambeau"><Paquet n={robe} dore={t.dore} /></span>
+          <span className="dechire-bas"><Paquet n={robe} dore={t.dore} theme={t.theme} /></span>
+          <span className="dechire-reste"><Paquet n={robe} dore={t.dore} theme={t.theme} /></span>
+          <span className="dechire-lambeau"><Paquet n={robe} dore={t.dore} theme={t.theme} /></span>
           <span className="dechire-lumiere" />
         </CartePenchee>
       </div>
@@ -277,7 +286,7 @@ function Bilan({ t, prets, fermer }: { t: Tirage; prets: number; fermer: () => v
       </ul>
       {gagnes > 0 && <p className="doux">Tes doublons te rapportent {gagnes} éclat{gagnes > 1 ? 's' : ''}.</p>}
       <div className="boutons">
-        {prets > 0 && !t.sansPaquet && <button className="bouton fort grand" autoFocus onClick={() => void lancerBooster()}>Ouvrir le suivant <i className="chiffres">{prets}</i></button>}
+        {prets > 0 && !t.sansPaquet && !t.theme && <button className="bouton fort grand" autoFocus onClick={() => void lancerBooster()}>Ouvrir le suivant <i className="chiffres">{prets}</i></button>}
         <button className="bouton grand" autoFocus={!prets} onClick={() => { fermer(); if (routeActuelle().ecran !== 'boosters') aller('#/boosters') }}><Library aria-hidden="true" /> {t.sansPaquet ? 'Parfait' : routeActuelle().ecran === 'boosters' ? 'Ranger dans l’album' : 'Voir l’album'}</button>
       </div>
       {zoom && <CarteEnGrand c={zoom} fermer={() => setZoom(null)} />}

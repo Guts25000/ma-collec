@@ -3,11 +3,11 @@ import { Check, Copy, Download, ExternalLink, Monitor, Moon, RefreshCw, Smartpho
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { renderSVG } from 'uqr'
 import scriptSql from '../../supabase/schema.sql?raw'
-import { cleTmdbValide } from '../catalogues/tmdb'
+import { ABONNEMENTS, cleTmdbValide } from '../catalogues/tmdb'
 import { copier, enregistrerFichier, ouvrirLien } from '../composants/actions'
 import { annoncer } from '../composants/annonces'
 import { Page } from '../composants/Page'
-import { changerReglage, reglages, useCollection, useReglage } from '../donnees/collection'
+import { changerProfil, changerReglage, reglages, useCollection, useProfil, useReglage } from '../donnees/collection'
 import { useBoite } from '../donnees/etat'
 import { chercherMaj, etatMaj, installerMaj, versionInstallee } from '../donnees/maj'
 import { dansTauri } from '../catalogues/http'
@@ -86,13 +86,13 @@ function CleTmdb() {
 
   return (
     <section>
-      <h2>Films et séries en meilleure qualité</h2>
+      <h2>Où regarder, et de plus belles images</h2>
       <div className="carte">
       {cle ? (
-        <p className="ok"><Check aria-hidden="true" /> TMDB est branché&nbsp;: affiches en haute définition et résumés en français. <button className="lien" onClick={() => void changerReglage('tmdb_cle', null)}>Retirer la clé</button></p>
+        <><p className="ok"><Check aria-hidden="true" /> TMDB est branché&nbsp;: affiches en haute définition et résumés en français. <button className="lien" onClick={() => void changerReglage('tmdb_cle', null)}>Retirer la clé</button></p><Abonnements /></>
       ) : (
         <>
-          <p>Sans rien faire, les films viennent de Wikipédia et les séries de TVmaze. Avec une clé TMDB gratuite, tu as des affiches plus nettes, les vrais logos sur les tranches et les photos de tous les acteurs.</p>
+          <p>Sans rien faire, les films viennent de Wikipédia et les séries de TVmaze. Avec une clé TMDB gratuite, tu sais <b>où regarder chaque titre</b> (Netflix, Prime, Disney+…), les épisodes ont leur nom français, et tu as des affiches plus nettes, les vrais logos sur les tranches et les photos de tous les acteurs.</p>
           <p><Lien url="https://www.themoviedb.org/settings/api">Créer ma clé sur TMDB</Lien></p>
           <form className="ligne" onSubmit={(e) => void valider(e)}>
             <input id="tmdb-cle" value={saisie} onChange={(e) => setSaisie(e.target.value)} placeholder="Colle ta clé ici" aria-label="Clé TMDB" autoComplete="off" spellCheck={false} />
@@ -103,6 +103,19 @@ function CleTmdb() {
       )}
       </div>
     </section>
+  )
+}
+
+/** Ce que tu paies déjà : sert à trier ta liste « à voir ». */
+function Abonnements() {
+  const { abonnements } = useProfil()
+  const basculer = (n: string) => void changerProfil({ abonnements: abonnements.includes(n) ? abonnements.filter((x) => x !== n) : [...abonnements, n] })
+  return (
+    <div className="abonnements">
+      <h3>Tes abonnements</h3>
+      <p className="petit-texte">Coche-les&nbsp;: tu pourras voir d'un coup ce que t'as déjà payé dans ta liste «&nbsp;à voir&nbsp;».</p>
+      <div className="puces">{ABONNEMENTS.map((n) => <button key={n} className="puce" aria-pressed={abonnements.includes(n)} onClick={() => basculer(n)}><span>{n}</span></button>)}</div>
+    </div>
   )
 }
 

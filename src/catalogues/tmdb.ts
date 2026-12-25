@@ -2,7 +2,7 @@
  * TMDB : la meilleure source pour les films et les séries, en français et en haute définition.
  * Il faut une clé gratuite (à coller dans les réglages). Sans clé, l'appli utilise Wikipédia et TVmaze.
  */
-import type { Role, Titre } from '../modele'
+import { simplifier, type Role, type Titre } from '../modele'
 import { classer, resultat, type Resultat } from './commun'
 import { adresse, json } from './http'
 
@@ -114,6 +114,74 @@ export async function habillageTmdb(cle: string, type: 'film' | 'serie', id: str
 export async function alternativesTmdb(cle: string, type: 'film' | 'serie', id: string, signal?: AbortSignal): Promise<string[]> {
   const d = await appel<ImagesTmdb>(cle, `/${type === 'film' ? 'movie' : 'tv'}/${id}/images`, { include_image_language: 'fr,en,null' }, signal)
   return d.posters.slice(0, 24).map((p) => image(p.file_path, 'w780')!)
+}
+
+// ——— retrouver un titre venu d'ailleurs ———
+
+/** Le numéro TMDB d'un titre trouvé sur Wikipédia, TVmaze ou AniList. */
+export async function numeroTmdb(cle: string, t: Titre, signal?: AbortSignal): Promise<{ sorte: 'movie' | 'tv'; id: number } | null> {
+  if (t.source_api === 'tmdb') return { sorte: t.type === 'film' ? 'movie' : 'tv', id: Number(t.id_api) }
+  if (t.source_api === 'tvmaze') {
+    const s = await json<{ externals?: { imdb: string | null; thetvdb: number | null } }>(`https://api.tvmaze.com/shows/${t.id_api}`, { signal }).catch(() => null)
+    for (const [id, source] of [[s?.externals?.imdb, 'imdb_id'], [s?.externals?.thetvdb, 'tvdb_id']] as const) if (id) {
+      const r = await appel<{ tv_results: { id: number }[] }>(cle, `/find/${id}`, { external_source: source }, signal)
+      if (r.tv_results[0]) return { sorte: 'tv', id: r.tv_results[0].id }
+    }
+  }
+  // un animé est découpé en saisons chez AniList, pas chez TMDB
+  const nom = (n: string) => (t.type === 'anime' ? n.replace(/[,:]?\s*(saison|season|partie|part|cour)\s*(\d+|finale).*$/i, '').replace(/\s+(II|III|IV)$/, '') : n)
+  const an = Number(t.date_sortie?.slice(0, 4)) || 0
+  for (const n of new Set([t.titre, t.titre_original].flatMap((x) => (x ? [nom(x)] : [])))) for (const sorte of t.type === 'film' ? (['movie'] as const) : t.type === 'serie' ? (['tv'] as const) : (['tv', 'movie'] as const)) {
+    const r = await appel<{ results: FilmOuSerie[] }>(cle, `/search/${sorte}`, { query: n, include_adult: 'false' }, signal)
+    const bons = r.results.filter((x) => {
+      if (![x.title, x.name, x.original_title, x.original_name].some((y) => y && simplifier(y) === simplifier(n))) return false
+      if (t.type === 'anime') return x.original_language === 'ja'
+      return !an || Math.abs((Number((x.release_date || x.first_air_date || '').slice(0, 4)) || an) - an) <= 1
+    })
+    if (bons[0]) return { sorte, id: bons[0].id }
+  }
+  return null
+}
+
+export interface Service { nom: string; logo: string | null }
+export interface Dispo { /** compris dans un abonnement, ou gratuit */ inclus: Service[]; /** à louer ou à acheter */ payant: string[]; lien: string | null }
+interface Offre { provider_name: string; logo_path: string | null }
+
+/** Le même service a plusieurs noms : « Netflix Standard with Ads » reste Netflix. */
+const SERVICES: [RegExp, string][] = [
+  [/^netflix/i, 'Netflix'], [/^(amazon )?prime video/i, 'Prime Video'], [/^disney/i, 'Disney+'], [/^canal\+/i, 'Canal+'], [/^(hbo )?max\b/i, 'HBO Max'], [/^apple tv/i, 'Apple TV+'],
+  [/^paramount/i, 'Paramount+'], [/^crunchyroll/i, 'Crunchyroll'], [/^(adn|animation digital)/i, 'ADN'], [/^ocs/i, 'OCS'], [/^france\.?\s?tv/i, 'France.tv'], [/^arte/i, 'Arte'], [/^tf1/i, 'TF1+'], [/^(m6|6play)/i, 'M6+'], [/^universal/i, 'Universal+'], [/^mubi/i, 'MUBI'],
+]
+export const ABONNEMENTS = ['Netflix', 'Prime Video', 'Disney+', 'Canal+', 'HBO Max', 'Apple TV+', 'Paramount+', 'Crunchyroll', 'ADN', 'OCS', 'Universal+', 'MUBI']
+export const nomDuService = (n: string) => SERVICES.find(([r]) => r.test(n))?.[1] ?? n
+
+/** Où le voir en France, selon JustWatch (les données que TMDB redistribue). */
+export async function ouRegarder(cle: string, t: Titre, signal?: AbortSignal): Promise<Dispo> {
+  const n = await numeroTmdb(cle, t, signal)
+  if (!n) return { inclus: [], payant: [], lien: null }
+  const r = await appel<{ results?: Record<string, { link?: string } & Partial<Record<'flatrate' | 'free' | 'ads' | 'rent' | 'buy', Offre[]>>> }>(cle, `/${n.sorte}/${n.id}/watch/providers`, {}, signal)
+  const fr = r.results?.FR
+  const inclus = new Map<string, Service>()
+  for (const o of [...(fr?.flatrate ?? []), ...(fr?.free ?? []), ...(fr?.ads ?? [])]) {
+    // « Crunchyroll Amazon Channel » demande un abonnement en plus : on ne le confond pas avec Crunchyroll
+    if (/channel/i.test(o.provider_name)) continue
+    const nom = nomDuService(o.provider_name)
+    if (!inclus.has(nom)) inclus.set(nom, { nom, logo: image(o.logo_path, 'w185') })
+  }
+  return { inclus: [...inclus.values()], payant: [...new Set([...(fr?.rent ?? []), ...(fr?.buy ?? [])].map((o) => o.provider_name))].slice(0, 6), lien: fr?.link ?? null }
+}
+
+/** Les épisodes avec leur nom français. TMDB accepte vingt saisons par demande. */
+export async function episodesTmdb(cle: string, t: Titre, signal?: AbortSignal): Promise<{ s: number; n: number; titre: string | null; le: string | null }[] | null> {
+  const num = await numeroTmdb(cle, t, signal)
+  if (num?.sorte !== 'tv') return null
+  const nombre = t.saisons?.length ?? 1, sortie: { s: number; n: number; titre: string | null; le: string | null }[] = []
+  for (let debut = 1; debut <= nombre + 1; debut += 20) {
+    const cles = Array.from({ length: Math.min(20, nombre + 2 - debut) }, (_, i) => `season/${debut + i}`)
+    const d = await appel<Record<string, { episodes?: { episode_number: number; name: string; air_date: string | null }[] } | undefined>>(cle, `/tv/${num.id}`, { append_to_response: cles.join() }, signal)
+    for (const c of cles) for (const e of d[c]?.episodes ?? []) sortie.push({ s: Number(c.slice(7)), n: e.episode_number, titre: /^[ée]pisode \d+$/i.test(e.name) ? null : e.name, le: e.air_date })
+  }
+  return sortie.length ? sortie : null
 }
 
 /** Vérifie une clé collée dans les réglages. */

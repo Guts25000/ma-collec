@@ -7,6 +7,9 @@ import { annoncer } from '../composants/annonces'
 import { ChoixDate, ChoixNote, ChoixProgression, ChoixStatut } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
 import { Distribution } from '../composants/Distribution'
+import { Episodes } from '../composants/Episodes'
+import { OuRegarder } from '../composants/OuRegarder'
+import { Revu } from '../composants/Revu'
 import { Formulaire } from '../composants/Formulaire'
 import { ouvrirFeuille } from '../composants/fenetre'
 import { GrandLivre } from '../composants/livre/GrandLivre'
@@ -121,6 +124,7 @@ function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => voi
       <div className="fiche-corps">
         <div className="fiche-large">
           {t.resume && <section className="bloc-resume"><h2>Résumé</h2><Resume t={t} /></section>}
+          <Episodes key={t.id} t={t} />
           <Distribution t={t} etat={etat} reessayer={reessayer} />
           <section className="bloc-avis">
             <h2><label htmlFor="fiche-avis">Ton avis</label></h2>
@@ -146,13 +150,15 @@ function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => voi
             <section className="carte">
               <h3>Dates</h3>
               {/* un film se regarde d'une traite : une seule date suffit */}
-              {!(t.type === 'film' && t.statut === 'fini') && <ChoixDate nom={`Commencé${feminin} le`} valeur={t.commence_le} changer={(commence_le) => changer({ commence_le })} />}
-              {t.statut === 'fini' && <ChoixDate nom={t.type === 'film' ? 'Vu le' : `Fini${feminin} le`} valeur={t.fini_le} changer={(fini_le) => changer(t.type === 'film' ? { fini_le, commence_le: fini_le } : { fini_le })} />}
+              {!(t.statut === 'fini' && (t.type === 'film' || t.visions)) && <ChoixDate nom={`Commencé${feminin} le`} valeur={t.commence_le} changer={(commence_le) => changer({ commence_le })} />}
+              {t.statut === 'fini' && !t.visions && <ChoixDate nom={t.type === 'film' ? 'Vu le' : `Fini${feminin} le`} valeur={t.fini_le} changer={(fini_le) => changer(t.type === 'film' ? { fini_le, commence_le: fini_le } : { fini_le })} />}
+              <Revu key={t.id} t={t} />
             </section>
           )}
 
+          <OuRegarder t={t} />
           <section className="carte">
-            <h3><label htmlFor="fiche-plateforme">{t.type === 'jeu' ? 'Tu y joues sur' : t.type === 'manga' ? 'Tu le lis en' : 'Dispo sur'}</label></h3>
+            <h3><label htmlFor="fiche-plateforme">{t.type === 'jeu' ? 'Tu y joues sur' : t.type === 'manga' ? 'Tu le lis en' : t.type === 'serie' ? 'Tu la regardes sur' : 'Tu le regardes sur'}</label></h3>
             <Plateforme key={t.id} t={t} changer={(plateforme) => changer({ plateforme })} />
           </section>
 

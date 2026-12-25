@@ -1,5 +1,5 @@
 /** L'activité : ce que tu as commencé, fini, noté… raconté en français. */
-import { NOM_TYPE, nomStatut, type Evenement, type Titre } from './modele'
+import { NOM_TYPE, nomStatut, REFAIT, type Evenement, type Titre } from './modele'
 
 /** « Fini », « Noté 9 »… Avec `complet`, la phrase entière : « Tu as fini » */
 export function raconter(e: Evenement, t: Titre): string {
@@ -11,6 +11,7 @@ export function raconter(e: Evenement, t: Titre): string {
     case 'fin': return nomStatut('fini', t.type)
     case 'abandon': return nomStatut('abandonne', t.type)
     case 'note': return `Noté${f} ${e.valeur}/10`
+    case 'refait': { const m = REFAIT[t.type]; return `${m[0].toUpperCase()}${m.slice(1)}${e.valeur ? `, ${e.valeur}/10` : ''}` }
     case 'progres': return e.valeur ?? 'Avancé'
   }
 }

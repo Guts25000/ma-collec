@@ -20,10 +20,12 @@ export interface Role {
 /** Une ligne de l'activité : « fini le 25 décembre », « noté 9 »… */
 export interface Evenement {
   le: string
-  quoi: 'ajout' | 'debut' | 'fin' | 'abandon' | 'reprise' | 'note' | 'progres'
+  quoi: 'ajout' | 'debut' | 'fin' | 'abandon' | 'reprise' | 'note' | 'progres' | 'refait'
   /** la note, ou l'endroit où tu en es */
   valeur?: string
 }
+
+export interface Vision { le: string | null; note: number | null }
 
 /** La tranche telle que tu l'as personnalisée. */
 export interface StyleDos {
@@ -92,6 +94,8 @@ export interface Titre {
   de_face: boolean | null
   dos: StyleDos | null
   historique: Evenement[]
+  /** revu, refait, relu : chaque fois avec sa date et sa note, la première comprise. null = une seule fois */
+  visions: Vision[] | null
   ajoute_le: string
   /** sert à la synchro : la version la plus récente gagne */
   modifie_le: string
@@ -99,7 +103,7 @@ export interface Titre {
   supprime: boolean
 }
 
-const EVENEMENTS: Evenement['quoi'][] = ['ajout', 'debut', 'fin', 'abandon', 'reprise', 'note', 'progres']
+const EVENEMENTS: Evenement['quoi'][] = ['ajout', 'debut', 'fin', 'abandon', 'reprise', 'note', 'progres', 'refait']
 
 export const TYPES: TypeOeuvre[] = ['film', 'serie', 'jeu', 'manga', 'anime']
 export const STATUTS: Statut[] = ['a_faire', 'en_cours', 'fini', 'abandonne']
@@ -196,6 +200,7 @@ export function nouveauTitre(base: Partial<Titre> & Pick<Titre, 'type' | 'titre'
     de_face: null,
     dos: null,
     historique: [],
+    visions: null,
     ajoute_le: maintenant,
     modifie_le: maintenant,
     supprime: false,
@@ -278,6 +283,7 @@ export function verifierTitre(brut: unknown): Titre | null {
     historique: objets(x.historique)
       .filter((o) => date(o.le) && EVENEMENTS.includes(o.quoi as Evenement['quoi']))
       .map((o) => ({ le: date(o.le)!, quoi: o.quoi as Evenement['quoi'], ...(texte(o.valeur) ? { valeur: o.valeur as string } : {}) })),
+    visions: Array.isArray(x.visions) && x.visions.length > 1 ? objets(x.visions).map((o) => ({ le: date(o.le), note: nombre(o.note) !== null && (o.note as number) <= 10 ? (o.note as number) : null })) : null,
     ajoute_le: date(x.ajoute_le) ?? base.ajoute_le,
     modifie_le: date(x.modifie_le) ?? base.modifie_le,
     supprime: x.supprime === true,
@@ -391,3 +397,14 @@ export function correspond(t: Titre, q: string): boolean {
 /** Les cinq mieux notés ; à égalité, le dernier fini passe devant. */
 export const meilleurs = (titres: Titre[], type: TypeOeuvre | null, combien = 5) =>
   titres.filter((t) => t.note !== null && (!type || t.type === type)).sort((a, b) => b.note! - a.note! || (b.fini_le ?? b.modifie_le).localeCompare(a.fini_le ?? a.modifie_le)).slice(0, combien)
+
+/** « revu », « refait », « relu » : le mot juste pour recommencer. */
+export const REFAIT: Record<TypeOeuvre, string> = { film: 'revu', serie: 'revue', jeu: 'refait', manga: 'relu', anime: 'revu' }
+
+/** Où tu en es dans une série : [saison, épisode]. Une série finie sans détail, c'est tout ce qui était sorti. */
+export function positionSerie(t: Titre): [number, number] {
+  if (t.statut === 'fini' && t.saisons?.length) return [t.saisons.length, Math.max(t.saisons.at(-1)!, t.saison === t.saisons.length ? (t.progression ?? 0) : 0)]
+  if (t.statut === 'fini') return [Infinity, Infinity]
+  if (t.statut === 'a_faire' && !t.progression) return [1, 0]
+  return [t.saison ?? 1, t.progression ?? 0]
+}

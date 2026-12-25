@@ -1,7 +1,7 @@
 /** La collec' en mémoire, toujours recopiée dans la base. C'est ici que passent TOUS les changements. */
 import { generateKeyBetween } from 'fractional-indexing'
 import { useMemo } from 'react'
-import { annee, identifiant, nouveauTitre, progressionCourte, simplifier, type Evenement, type Titre, type TypeOeuvre } from '../modele'
+import { annee, identifiant, nouveauTitre, progressionCourte, simplifier, type Evenement, type Vision, type Titre, type TypeOeuvre } from '../modele'
 import { contenuDesEtageres, etagereDuTitre, etageresDe, rangsPourPoser, rangsPourPoserGroupe, renumeroter, TRIS, type Etagere, type Tri } from '../rangement'
 import { boite, useBoite } from './etat'
 import { ouvrirStockage, type Objet, type Stockage } from './stockage'
@@ -132,6 +132,7 @@ export function appliquer(t: Titre, c: Partial<Titre>, maintenant: string): Titr
     else if (c.fini_le && suite.statut === 'fini') h.push({ le: c.fini_le, quoi: 'fin' })
   }
   if (c.note !== undefined && c.note !== t.note) {
+    if (t.visions) suite.visions = t.visions.map((v, i, l) => (i === l.length - 1 ? { ...v, note: c.note! } : v))
     h = h.filter((e) => !(e.quoi === 'note' && Date.parse(maintenant) - Date.parse(e.le) < 12 * 3600_000))
     if (c.note !== null) noter('note', String(c.note))
   }
@@ -151,6 +152,24 @@ export async function modifier(id: string, changements: Partial<Titre>) {
   const maintenant = heureApres(actuel.modifie_le)
   await enregistrer([{ ...appliquer(actuel, changements, maintenant), modifie_le: maintenant }])
 }
+
+/** Une fois de plus : revu, refait, relu. La première fois garde sa date et sa note. */
+export async function refaire(id: string, le: string | null, note: number | null): Promise<() => Promise<void>> {
+  const t = titres.lire().find((x) => x.id === id)!
+  const avant = { visions: t.visions, note: t.note, historique: t.historique }
+  const visions = [...(t.visions ?? [{ le: t.fini_le, note: t.note }]), { le, note }]
+  await changerVisions(t, visions, le ? [...t.historique, { le, quoi: 'refait', ...(note !== null ? { valeur: String(note) } : {}) }] : t.historique)
+  return async () => { const x = titres.lire().find((y) => y.id === id); if (x) await enregistrer([{ ...x, ...avant, modifie_le: heureApres(x.modifie_le) }]) }
+}
+export async function oublierVision(id: string, i: number) {
+  const t = titres.lire().find((x) => x.id === id)
+  if (!t?.visions) return
+  const partie = t.visions[i], reste = t.visions.filter((_, k) => k !== i)
+  await changerVisions(t, reste, t.historique.filter((e) => !(e.quoi === 'refait' && e.le === partie.le)))
+}
+/** La note du titre, c'est toujours la dernière que tu as mise. */
+const changerVisions = (t: Titre, visions: Vision[], historique: Evenement[]) =>
+  enregistrer([{ ...t, visions: visions.length > 1 ? visions : null, note: visions.findLast((v) => v.note !== null)?.note ?? t.note, historique: [...historique].sort((a, b) => (a.le < b.le ? -1 : 1)).slice(-MAX_HISTORIQUE), modifie_le: heureApres(t.modifie_le) }])
 
 /** Finir plein de titres d'un coup, c'est ranger des vieux souvenirs : ils ne vont pas tous au calendrier à la date d'aujourd'hui. */
 function appliquerAuPaquet(t: Titre, c: Partial<Titre>, maintenant: string, nombre: number): Titre {
@@ -328,8 +347,8 @@ export function useMeuble(type: TypeOeuvre): Meuble {
 }
 export const changerMeuble = (type: TypeOeuvre, c: Partial<Meuble>) => changerObjet(idMeuble(type), 'meuble', { ...c })
 
-export interface Profil { pseudo: string; photo: string | null; phrase: string; couverture: string | null; top: string[] | null; /** les cartes exposées, dans l'ordre */ vitrine: string[]; /** les idées qui ne te disent rien */ ecartes: string[]; /** les cartes que tu recherches */ voulues: string[] }
-const PROFIL_VIDE: Profil = { vitrine: [], ecartes: [], voulues: [], pseudo: '', photo: null, phrase: '', couverture: null, top: null }
+export interface Profil { pseudo: string; photo: string | null; phrase: string; couverture: string | null; top: string[] | null; /** les cartes exposées, dans l'ordre */ vitrine: string[]; /** les idées qui ne te disent rien */ ecartes: string[]; /** les cartes que tu recherches */ voulues: string[]; /** « Netflix », « Disney+ »… */ abonnements: string[]; /** les nouveaux épisodes que tu ne veux plus voir annoncés : { id du titre : « 5-3 » } */ alertes: Record<string, string>; /** les trophées gagnés, avec leur date */ trophees: Record<string, string>; /** ton équipe de combat */ equipe: string[] }
+const PROFIL_VIDE: Profil = { vitrine: [], ecartes: [], voulues: [], abonnements: [], alertes: {}, trophees: {}, equipe: [], pseudo: '', photo: null, phrase: '', couverture: null, top: null }
 const ID_PROFIL = identifiant('film', 'profil', 'moi')
 export function useProfil(): Profil {
   const o = useBoite(objets).find((x) => x.id === ID_PROFIL)

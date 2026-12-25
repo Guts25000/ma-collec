@@ -18,6 +18,7 @@ import { lancerBooster } from '../cartes/Ouverture'
 import { Paquet } from '../cartes/Paquet'
 import { Vitrine } from '../cartes/Vitrine'
 import { Page } from '../composants/Page'
+import { NouveauxEpisodes } from '../composants/NouveauxEpisodes'
 import { PourToi } from '../composants/PourToi'
 import { teinteFiche } from '../composants/teintes'
 import { Vignette } from '../composants/Vignette'
@@ -25,6 +26,7 @@ import { useAVenir } from '../donnees/avenir'
 import { modifier, useCollection, useEtageres, useProfil } from '../donnees/collection'
 import { useAffiche, useLogo } from '../donnees/images'
 import { voirApercu } from './Ajouter'
+import { rangerSagas, TuileSaga, useSagas } from './Sagas'
 import { anneeDeRetro, finisEn } from './Retro'
 import { avancer, episodesDeLaSaison, estAuBout, nomStatut, progressionCourte, TYPES, type Titre } from '../modele'
 
@@ -39,6 +41,18 @@ function BoostersPrets() {
       <button onClick={() => void lancerBooster()} aria-label="Ouvrir un booster"><CartePenchee force={12}><Paquet n={n} /></CartePenchee></button>
       <div><h2>{n > 1 ? `${n} boosters t'attendent` : 'Un booster t’attend'}</h2><p>Six cartes dedans : des œuvres, des persos, des objets, des lieux.</p></div>
       <span className="boutons"><button className="bouton fort" onClick={() => void lancerBooster(false, n)}>{n > 1 ? `Ouvrir les ${n}` : 'Ouvrir'}</button><a className="bouton" href="#/boosters">Voir l'album</a></span>
+    </section>
+  )
+}
+
+/** Les sagas commencées et pas finies. */
+function SagasEnCours() {
+  const liste = useSagas()?.filter((e) => e.vus > 0 && e.vus < e.titres.length) ?? []
+  if (!liste.length) return null
+  return (
+    <section>
+      <div className="titre-section"><h2>Tes sagas</h2><a className="lien" href="#/sagas">Toutes les sagas</a></div>
+      <Defilant nom="Tes sagas" className="sets-rangee">{rangerSagas(liste).slice(0, 12).map((e) => <TuileSaga key={e.s.cle} e={e} />)}</Defilant>
     </section>
   )
 }
@@ -61,6 +75,7 @@ export function Accueil() {
     <Page titre={salut} className="accueil" sousTitre={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}
       actions={<><a className="rond seul-tel" href="#/calendrier" aria-label="Calendrier"><CalendarDays aria-hidden="true" /></a><a className="bouton" href="#/ajouter"><Search aria-hidden="true" /> Ajouter un titre</a></>}>
       <AstuceIphone />
+      <NouveauxEpisodes />
       <BoostersPrets />
       {enCours.length > 0 && (
         <section>
@@ -81,6 +96,8 @@ export function Accueil() {
       {aFaire.length > 1 && <Pioche titres={aFaire} />}
 
       <PourToi />
+
+      <SagasEnCours />
 
       {aVenir.length > 0 && (
         <section>

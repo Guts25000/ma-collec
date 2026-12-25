@@ -12,7 +12,7 @@ const COLONNES = [
 
 /** Tout ce qui est arrivé depuis est rangé ensemble, en JSON, dans la colonne « plus ». */
 const PLUS = [
-  'commence_le', 'distribution', 'distribution_source', 'logo', 'fond', 'affiche_origine', 'etagere', 'rang', 'de_face', 'dos', 'historique',
+  'commence_le', 'distribution', 'distribution_source', 'logo', 'fond', 'affiche_origine', 'etagere', 'rang', 'de_face', 'dos', 'historique', 'visions',
 ] as const satisfies readonly (keyof Titre)[]
 
 /** SQLite ne connaît pas les listes : on les range en JSON. */

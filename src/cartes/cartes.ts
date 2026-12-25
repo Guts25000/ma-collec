@@ -97,7 +97,10 @@ export function tirer(cartes: Carte[], { dore = false, sansLegendaire = 0, poids
 
 function piocher(cartes: Carte[], rarete: Rarete, prises: Carte[], poids: (c: Carte) => number, hasard: () => number): Carte {
   // d'abord la sorte de carte : sinon les plus nombreuses (les personnages) prendraient toute la place
-  const libres = cartes.filter((c) => c.rarete === rarete && !prises.includes(c))
+  // dans un booster à thème, une rareté peut manquer : on descend d'un cran, ou on monte s'il n'y a rien dessous
+  const niveaux = [rarete, ...NIVEAUX.filter((n) => n < rarete).reverse(), ...NIVEAUX.filter((n) => n > rarete)]
+  const reste = cartes.filter((c) => !prises.includes(c)), rang = niveaux.find((n) => reste.some((c) => c.rarete === n)) ?? rarete
+  const libres = reste.filter((c) => c.rarete === rang)
   const sortes = [...new Set(libres.map((c) => c.genre))]
   const vues = (g: Genre) => prises.filter((c) => c.genre === g).length
   const choisir = <T,>(liste: T[], p: (x: T) => number): T => {

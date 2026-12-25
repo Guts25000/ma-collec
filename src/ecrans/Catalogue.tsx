@@ -1,5 +1,5 @@
 /** Le catalogue : se balader parmi tout ce qui existe, et cocher ce qu'on a vu. */
-import { Bookmark, Check, EyeOff, ImagePlus, Search, X, Zap } from 'lucide-react'
+import { Bookmark, Check, EyeOff, ImagePlus, Layers, Search, X, Zap } from 'lucide-react'
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { catalogue, cataloguePret, versResultat, type Catalogue as Donnees, type Fiche } from '../catalogues/catalogue'
 import { ideesPourToi } from '../catalogues/idees'
@@ -99,6 +99,7 @@ export function Catalogue({ type, apercu }: { type: TypeOeuvre; apercu: boolean 
       }>
       <nav className="catalogue-types" aria-label="Type">
         {TYPES.map((t) => { const Icone = ICONE_TYPE[t]; return <a key={t} href={`#/catalogue/${t}`} data-type={t} aria-current={t === type ? 'page' : undefined}><Icone aria-hidden="true" />{NOM_TYPE[t].plusieurs}</a> })}
+        <a className="vers-sagas" href="#/sagas"><Layers aria-hidden="true" />Sagas</a>
       </nav>
       <div className="outils-biblio catalogue-outils">
         <select id="catalogue-tri" aria-label="Trier" value={f.tri} onChange={(e) => changer({ tri: e.target.value as Tri })}>

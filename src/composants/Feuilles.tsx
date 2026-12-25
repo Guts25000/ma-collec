@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { ClipboardPaste, FastForward, GalleryVerticalEnd, ImagePlus, Plus, RotateCcw, Star, Target, Trash2, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { ClipboardPaste, GalleryVerticalEnd, ImagePlus, Layers, ListVideo, MonitorPlay, Plus, Repeat2, RotateCcw, Swords, Trash2, Trophy, X, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -363,18 +363,21 @@ function DatesManquantes() {
 // ——— les nouveautés, montrées une fois après une grosse mise à jour ———
 
 function Nouveautes() {
-  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3.2') }
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3.3') }
   const liste: [LucideIcon, string, string][] = [
-    [GalleryVerticalEnd, 'Plusieurs boosters d’un coup', 'Choisis combien, de 1 à toute ta réserve, et tout s’ouvre ensemble.'],
-    [FastForward, 'Saute aux belles cartes', 'Un bouton file à la prochaine légendaire ou mythique. S’il n’y en a plus, tu arrives au bilan.'],
-    [Star, 'Tes cartes recherchées', 'Marques-en 3 qui te manquent\u00a0: elles sortent bien plus souvent.'],
-    [Target, 'Des défis du jour', 'Trois par jour, 20 éclats chacun, et un booster doré si tu les finis tous.'],
+    [ListVideo, 'Les épisodes un par un', 'Sur la fiche d’une série\u00a0: coche où t’en es. L’accueil te prévient quand un nouveau sort.'],
+    [MonitorPlay, 'Où le regarder', 'Netflix, Prime, Disney+… avec une clé TMDB gratuite, à coller dans les réglages.'],
+    [Layers, '62 sagas dans l’ordre', 'Marvel, Star Wars, Harry Potter… avec ce qui te manque en gris.'],
+    [Repeat2, 'Revu, refait', 'Chaque fois avec sa date et sa note, sans perdre la première.'],
+    [Swords, 'Le combat', 'Cinq de tes cartes contre une équipe, 40 niveaux et 154 combos à trouver.'],
+    [GalleryVerticalEnd, 'Des boosters à thème', 'Rien que des animés, ou rien que The Walking Dead, contre des éclats.'],
+    [Trophy, 'Des trophées', 'Bronze, argent, or\u00a0: ils sont sur ton compte.'],
   ]
   return (
-    <Feuille titre="Ma Collec' 3.2" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 3.3" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
-        <h3>Ouvre tout d'un coup</h3>
+        <h3>Suis tout, et fais combattre tes cartes</h3>
         <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
         <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
       </div>
