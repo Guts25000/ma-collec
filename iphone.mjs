@@ -1,4 +1,4 @@
-// Dans le vrai Safari d'un iPhone (simulateur de Xcode), avec la version web de l'appli
+// Dans le vrai Safari d'un iPhone (simulateur de Xcode), avec la version web de l'appli (2.1)
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { session, pause } from './pilote.mjs'
