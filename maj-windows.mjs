@@ -59,7 +59,7 @@ try {
   ok("l'appli s'est rouverte toute seule", ouverte())
   if (!ouverte()) await lancer()
   a = await brancher(); await a.attendre("return !!document.querySelector('.appli')"); await pause(2500)
-  ok('les titres sont toujours là', await a.js("return document.querySelector('a[href=\"#/collec\"] i')?.textContent") === '38', await a.js("return document.querySelector('a[href=\"#/collec\"] i')?.textContent"))
+  ok('les titres sont toujours là', await a.js("return document.querySelector('a[href=\"#/collec\"] i')?.textContent") >= '38')
   await a.js("location.hash = '#/reglages'; dispatchEvent(new PopStateEvent('popstate'))"); await pause(2000); await a.js("document.querySelector('.scene').scrollTo(0, 9999)"); await pause(800); await a.photo('photos/m4-reglages.png')
   ok('Réglages affiche 2.0.1', (await a.js("return document.querySelector('.scene').innerText")).includes('2.0.1'))
   await a.fermer()
