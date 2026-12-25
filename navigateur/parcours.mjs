@@ -53,6 +53,8 @@ await essayer('étagères', async () => {
   verifier("pas d'étagère Abandonnés", await etagere('Abandonnés').count() === 0)
 })
 if (!tel) await essayer('survol', async () => {
+  // sans carte graphique, le tout premier livre met une seconde à sortir : on en réveille un autre avant
+  await livre('Dune').hover(); await page.waitForTimeout(3500)
   const b = await livre('Whiplash').boundingBox()
   await page.mouse.move(b.x + b.width / 2, b.y + 100, { steps: 6 }); await livre('Whiplash').locator('.sorti').waitFor({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(500)
   verifier('le livre sort', await livre('Whiplash').locator('.sorti').count() === 1)

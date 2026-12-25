@@ -1,0 +1,14 @@
+# Branche temporaire : questions posées à Wikipédia
+name: Questions
+on:
+  push:
+    branches: [essais]
+    paths: ['diag/**', '.github/workflows/diag.yml']
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: node diag/diag.mjs
