@@ -17,6 +17,16 @@ try {
   const aller = async (h, nom, ms = 3500) => { await a.jsa("(await import('/src/route.ts')).aller(a[0])", h); await pause(ms); await a.photo(`photos/i-${nom}.png`) }
   await aller('#/', 'accueil', 6000); await aller('#/biblio/film', 'films'); await aller('#/biblio/jeu', 'jeux'); await aller('#/biblio/manga', 'mangas')
   ok('les étagères', await a.js("return document.querySelectorAll('.place').length") === 4)
+  // choisir plusieurs livres et les déplacer
+  await aller('#/biblio/film', 'films2', 2500)
+  const clic = async (js, ms = 900) => { await a.js(js); await pause(ms) }
+  await clic("document.querySelector('.bouton-selection').click()"); await clic("[...document.querySelectorAll('.etagere')][1].querySelectorAll('.place > a').forEach((l, i) => i < 3 && l.click())"); await a.photo('photos/i-selection.png')
+  ok('trois films choisis', (await a.js("return document.querySelector('.barre-selection').textContent")).includes('3 films'))
+  await clic("document.querySelector('.selection-action.principale').click()"); await a.photo('photos/i-deplacer.png')
+  await clic("[...document.querySelectorAll('.menu-flottant button')].find((b) => b.textContent.includes('Vus')).click()", 1500); await a.photo('photos/i-deplaces.png')
+  ok('déplacés ensemble', /3 films passent/.test(await a.js("return document.querySelector('.annonce')?.textContent ?? ''")))
+  await clic("const s = document.querySelector('.ranger-par select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'genre'); s.dispatchEvent(new Event('change', { bubbles: true }))", 2000); await a.photo('photos/i-genre.png')
+  ok('rangés par genre', await a.js("return document.querySelectorAll('.etagere').length") > 1)
   const id = await a.jsa("return (await import('/src/donnees/collection.ts')).tousLesTitres().find((t) => t.titre === 'The Walking Dead').id")
   await aller(`#/fiche/${id}`, 'fiche', 5000); await a.js("document.querySelector('.scene').scrollTo(0, 620)"); await pause(2500); await a.photo('photos/i-fiche2.png')
   ok('la fiche', await a.js("return !!document.querySelector('.fiche h1')"))

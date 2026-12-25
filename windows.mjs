@@ -61,6 +61,16 @@ try {
   const prem = await a.js("return document.querySelector('.etagere:nth-of-type(2) .place > a').getAttribute('aria-label')")
   await a.glisser('.etagere:nth-of-type(2) .place:first-child > a', '.etagere:nth-of-type(3) .niche'); await pause(1500); await a.photo('photos/4-glisse.png')
   ok('glisser vers une autre étagère', (await a.js("return document.querySelector('.etagere:nth-of-type(3)').innerHTML")).includes(prem.split(',')[0].replace(/'/g, "'")), prem)
+  // la 2.1 : choisir, déplacer d'un coup, annuler, chercher
+  const l = a.page.locator('.etagere:nth-of-type(3) .place > a')
+  await l.nth(0).click({ modifiers: ['Control'] }); await l.nth(3).click({ modifiers: ['Shift'] }); await pause(700); await a.photo('photos/4-selection.png')
+  ok('Ctrl+clic puis Maj+clic : 4 films', (await a.js("return document.querySelector('.barre-selection')?.textContent ?? ''")).includes('4 films'))
+  const vus = () => a.js("return Number(document.querySelector('.etagere:nth-of-type(2) .nom i').textContent)"), v0 = await vus()
+  const b = await l.nth(1).boundingBox(); await a.page.mouse.move(b.x + 10, b.y + 60); await a.page.mouse.down(); await a.page.mouse.move(b.x + 60, b.y + 40, { steps: 6 }); await pause(500)
+  const q = await a.page.locator('.quai [data-quai]').nth(1).boundingBox(); await a.page.mouse.move(q.x + 60, q.y + 20, { steps: 12 }); await pause(300); await a.photo('photos/4-quai.png'); await a.page.mouse.up(); await pause(1500)
+  ok('le paquet lâché sur une étagère de la liste', await vus() === v0 + 4, `${v0} → ${await vus()}`)
+  await a.page.keyboard.press('Control+z'); await pause(900); ok('Ctrl+Z', await vus() === v0)
+  await a.page.keyboard.press('Control+k'); await pause(500); await a.page.keyboard.type('whip'); await pause(500); await a.photo('photos/4-ctrlk.png'); ok('Ctrl+K', (await a.js("return document.querySelector('#recherche-liste')?.textContent ?? ''")).includes('Whiplash')); await a.page.keyboard.press('Escape'); await pause(500)
   await a.clicTexte('Ajouter une étagère'); await pause(800); await a.js("const c = document.querySelector('.nom-champ'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(c, 'Mes préférés'); c.blur()"); await pause(800)
   for (const t of ['serie', 'jeu', 'manga', 'anime']) { await aller(`#/biblio/${t}`, 3000); await a.photo(`photos/5-${t}.png`) }
   await a.js("document.querySelector('.place > a').click()"); await pause(4500); await a.photo('photos/6-fiche.png'); ok('la fiche', await a.js("return !!document.querySelector('.fiche h1')"), await a.js("return document.querySelector('.fiche h1')?.textContent"))
