@@ -18,7 +18,9 @@ jobs:
         id: garde
         with:
           path: v1.exe
-          key: v1-85accb0
+          key: v1-85accb0-lf
+      # comme la V1 livrée : fabriquée avec des fins de ligne Linux
+      - run: git config --global core.autocrlf false
       - if: steps.garde.outputs.cache-hit != 'true'
         uses: actions/checkout@v6
         with:
