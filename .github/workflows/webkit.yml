@@ -1,0 +1,35 @@
+# Branche temporaire : essais de l'appli
+name: Essai WebKit
+on:
+  push:
+    branches: [essais]
+    paths: ['navigateur/**', '.github/workflows/webkit.yml']
+permissions:
+  contents: read
+concurrency:
+  group: essai-webkit
+  cancel-in-progress: true
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: code
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: cd code && npm ci && (npx vite --port 1420 > ../vite.log 2>&1 &) && sleep 4
+      - run: npm init -y > /dev/null && npm i playwright && npx playwright install --with-deps webkit
+      - run: cd navigateur && MOTEUR=webkit node parcours.mjs
+        timeout-minutes: 10
+      - if: always()
+        run: cd navigateur && MOTEUR=webkit node parcours.mjs etroit
+        timeout-minutes: 10
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: photos-webkit
+          path: navigateur/img

@@ -1,0 +1,53 @@
+# Branche temporaire : essais de l'appli
+name: Essai Windows
+on:
+  push:
+    branches: [essais]
+    paths: ['v2.exe', 'windows.mjs', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: essai-windows
+  cancel-in-progress: true
+jobs:
+  v1:
+    # l'installeur de la première version, refait depuis le code d'origine
+    runs-on: windows-latest
+    steps:
+      - uses: actions/cache@v5
+        id: garde
+        with:
+          path: v1.exe
+          key: v1-85accb0
+      - if: steps.garde.outputs.cache-hit != 'true'
+        uses: actions/checkout@v6
+        with:
+          ref: 85accb05489cba2196e2188997132a54c120d5b1
+          path: code
+      - if: steps.garde.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cd code && npm ci && npx tauri build --bundles nsis
+          cp src-tauri/target/release/bundle/nsis/*setup.exe ../v1.exe
+      - uses: actions/upload-artifact@v5
+        with:
+          name: v1
+          path: v1.exe
+  windows:
+    needs: v1
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: v1
+      - run: npm init -y > $null; npm i playwright
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node windows.mjs v1
+        timeout-minutes: 12
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: photos-windows
+          path: photos

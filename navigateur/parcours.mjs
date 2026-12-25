@@ -54,7 +54,7 @@ await essayer('étagères', async () => {
 })
 if (!tel) await essayer('survol', async () => {
   const b = await livre('Whiplash').boundingBox()
-  await page.mouse.move(b.x + b.width / 2, b.y + 100, { steps: 6 }); await page.waitForTimeout(900)
+  await page.mouse.move(b.x + b.width / 2, b.y + 100, { steps: 6 }); await livre('Whiplash').locator('.sorti').waitFor({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(500)
   verifier('le livre sort', await livre('Whiplash').locator('.sorti').count() === 1)
   verifier('son nom est gravé', (await page.locator('.plaque.visible').textContent()).includes('Whiplash'))
   const c = await livre('Parasite').boundingBox()
