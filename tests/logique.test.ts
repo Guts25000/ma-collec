@@ -9,7 +9,7 @@ import { casiers, disposer, indexSous } from '../src/composants/disposition'
 import { appliquer } from '../src/donnees/collection'
 import { verifierObjet } from '../src/donnees/sauvegarde'
 import { avancer, estAuBout, identifiant, nouveauTitre, presentation, verifierTitre, type Titre } from '../src/modele'
-import { contenuDesEtageres, etageresDe, idEtagereDeStatut, rangsPourPoser, TRIS } from '../src/rangement'
+import { contenuDesEtageres, etageresDe, idEtagereDeStatut, rangsPourPoser, rangsPourPoserGroupe, regrouper, TRIS } from '../src/rangement'
 import { fusionner } from '../src/synchro/fusion'
 
 const serie = (plus = {}) => nouveauTitre({ type: 'serie', titre: 'Test', saisons: [6, 13], saison: 1, progression: 0, ...plus })
@@ -211,5 +211,25 @@ describe('base de données', () => {
     const empreinte = (f: string) => createHash('sha256').update(readFileSync(`src-tauri/migrations/${f}`, 'utf8').replaceAll('\r\n', '\n')).digest('hex').slice(0, 16)
     expect(empreinte('1_depart.sql')).toBe('f08e2370ea5d6410')
     expect(empreinte('2_etageres.sql')).toBe('ed23365bf9ed6822')
+  })
+})
+
+describe('ranger plein de titres', () => {
+  const f = (titre: string, plus = {}) => nouveauTitre({ type: 'film', titre, ...plus })
+  it('pose un paquet dans l’ordre, entre deux voisins qui ne bougent pas', () => {
+    const r = rangsPourPoserGroupe([{ id: 'a', rang: 'a0' }, { id: 'b', rang: 'a1' }], ['x', 'y', 'z'], 1)
+    expect([...r.keys()]).toEqual(['x', 'y', 'z'])
+    const v = [...r.values()]
+    expect('a0' < v[0] && v[0] < v[1] && v[1] < v[2] && v[2] < 'a1').toBe(true)
+  })
+  it('met chaque titre à un seul endroit, quel que soit le regroupement', () => {
+    const liste = Array.from({ length: 80 }, (_, i) => f(`${'ABCDEFGHIJ'[i % 10]} film ${i}`, { genres: i % 7 ? ['Drame', `G${i % 5}`] : [], note: i % 3 ? i % 11 : null, sortie: i % 9 ? `${1960 + i}-01-01` : null }))
+    for (const par of ['statut', 'genre', 'note', 'decennie', 'lettre', 'plateforme'] as const) {
+      const { etageres, contenu } = regrouper('film', liste, par)
+      const poses = etageres.flatMap((e) => contenu.get(e.id)!.map((t) => t.id))
+      expect(poses.length).toBe(80)
+      expect(new Set(poses).size).toBe(80)
+      expect(new Set(etageres.map((e) => e.id)).size).toBe(etageres.length)
+    }
   })
 })

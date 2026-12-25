@@ -2,7 +2,7 @@
 import { generateKeyBetween } from 'fractional-indexing'
 import { useMemo } from 'react'
 import { annee, identifiant, nouveauTitre, progressionCourte, simplifier, type Evenement, type Titre, type TypeOeuvre } from '../modele'
-import { contenuDesEtageres, etagereDuTitre, etageresDe, rangsPourPoser, renumeroter, TRIS, type Etagere, type Tri } from '../rangement'
+import { contenuDesEtageres, etagereDuTitre, etageresDe, rangsPourPoser, rangsPourPoserGroupe, renumeroter, TRIS, type Etagere, type Tri } from '../rangement'
 import { boite, useBoite } from './etat'
 import { ouvrirStockage, type Objet, type Stockage } from './stockage'
 
@@ -135,6 +135,30 @@ export async function modifier(id: string, changements: Partial<Titre>) {
   await enregistrer([{ ...appliquer(actuel, changements, maintenant), modifie_le: maintenant }])
 }
 
+/** Finir plein de titres d'un coup, c'est ranger des vieux souvenirs : ils ne vont pas tous au calendrier à la date d'aujourd'hui. */
+function appliquerAuPaquet(t: Titre, c: Partial<Titre>, maintenant: string, nombre: number): Titre {
+  if (nombre < 2 || c.statut !== 'fini' || t.statut === 'fini') return appliquer(t, c, maintenant)
+  const suite = appliquer(t, { ...c, fini_le: null }, maintenant)
+  return { ...suite, historique: suite.historique.filter((e) => !(e.quoi === 'fin' && e.le === maintenant)) }
+}
+
+/** Le même changement sur plusieurs titres, enregistré en une fois. Rend de quoi annuler. */
+export async function modifierPlusieurs(ids: string[], c: Partial<Titre>): Promise<() => Promise<void>> {
+  const pris = new Set(ids)
+  const avant = titres.lire().filter((t) => pris.has(t.id))
+  await enregistrer(avant.map((t) => { const m = heureApres(t.modifie_le); return { ...appliquerAuPaquet(t, c, m, avant.length), modifie_le: m } }))
+  return () => remettre(avant)
+}
+
+/** Remet des titres comme ils étaient, sans perdre ce qui a été complété entre-temps (résumé, acteurs…). */
+async function remettre(avant: Titre[]) {
+  const parId = new Map(titres.lire().map((t) => [t.id, t]))
+  await enregistrer(avant.flatMap(({ id, statut, note, etagere, rang, commence_le, fini_le, historique, de_face, supprime }) => {
+    const t = parId.get(id)
+    return t ? [{ ...t, statut, note, etagere, rang, commence_le, fini_le, historique, de_face, supprime, modifie_le: heureApres(t.modifie_le) }] : []
+  }))
+}
+
 /** Ce qu'on retrouve sur Internet (acteurs, logo, fond) : gardé ici sans compter comme une modification. */
 export async function completerSansBruit(id: string, infos: Partial<Titre>, remplacer = false) {
   const actuel = titres.lire().find((t) => t.id === id)
@@ -184,8 +208,8 @@ export function useEtageres(type: TypeOeuvre): Etagere[] {
   return useMemo(() => etageresDe(type, o), [o, type])
 }
 
-export const changerEtagere = (e: Etagere, c: Partial<Pick<Etagere, 'nom' | 'rang' | 'face' | 'deco'>>) =>
-  changerObjet(e.id, 'etagere', { type: e.type, nom: e.nom, rang: e.rang, face: e.face, deco: e.deco, ...c })
+export const changerEtagere = (e: Etagere, c: Partial<Pick<Etagere, 'nom' | 'rang' | 'face' | 'deco' | 'repliee'>>) =>
+  changerObjet(e.id, 'etagere', { type: e.type, nom: e.nom, rang: e.rang, face: e.face, deco: e.deco, repliee: e.repliee, ...c })
 
 export async function creerEtagere(type: TypeOeuvre, nom: string): Promise<string> {
   const id = identifiant(type, null, null)
@@ -231,6 +255,30 @@ export async function poser(id: string, etagere: Etagere, index: number) {
   ])
 }
 
+/**
+ * Pose un paquet de titres sur une étagère, dans l'ordre donné, juste avant le titre `avant`
+ * (null = tout au bout, absent = en tête). Rend de quoi annuler.
+ */
+export async function poserPlusieurs(ids: string[], etagere: Etagere, avant?: string | null): Promise<() => Promise<void>> {
+  const pris = new Set(ids)
+  const tous = titres.lire().filter((x) => x.type === etagere.type && !x.supprime)
+  const paquet = ids.map((id) => tous.find((t) => t.id === id)).filter((t) => t !== undefined)
+  const voisins = (contenuDesEtageres(etageresDe(etagere.type, objets.lire()), tous).get(etagere.id) ?? []).filter((x) => !pris.has(x.id))
+  const trouve = avant ? voisins.findIndex((v) => v.id === avant) : -1
+  const rangs = rangsPourPoserGroupe(voisins, paquet.map((t) => t.id), avant === undefined ? 0 : trouve < 0 ? voisins.length : trouve)
+  await enregistrer([
+    ...paquet.map((t) => {
+      const m = heureApres(t.modifie_le)
+      return { ...appliquerAuPaquet(t, { etagere: etagere.statut ? null : etagere.id, rang: rangs.get(t.id)!, ...(etagere.statut ? { statut: etagere.statut } : {}) }, m, paquet.length), modifie_le: m }
+    }),
+    ...voisins.filter((v) => rangs.has(v.id)).map((v) => ({ ...v, rang: rangs.get(v.id)!, modifie_le: heureApres(v.modifie_le) })),
+  ])
+  return () => remettre([...paquet, ...voisins.filter((v) => rangs.has(v.id))])
+}
+
+export const etageresDuType = (type: TypeOeuvre) => etageresDe(type, objets.lire())
+export const trouverEtagere = (type: TypeOeuvre, id: string) => etageresDe(type, objets.lire()).find((e) => e.id === id)
+
 export async function trierEtagere(e: Etagere, tri: Tri) {
   const etageres = etageresDe(e.type, objets.lire())
   const dessus = titres.lire().filter((t) => t.type === e.type && !t.supprime && etagereDuTitre(t, etageres).id === e.id).sort(TRIS[tri].comparer)
@@ -239,7 +287,7 @@ export async function trierEtagere(e: Etagere, tri: Tri) {
 }
 
 /** Le look d'une bibliothèque. */
-export interface Meuble { matiere: string; lumiere: string; taille: 'S' | 'M' | 'L'; objets: boolean }
+export interface Meuble { matiere: string; lumiere: string; taille: 'XS' | 'S' | 'M' | 'L'; objets: boolean }
 export const MEUBLE_DE_DEPART: Record<TypeOeuvre, Meuble> = {
   film: { matiere: 'noyer', lumiere: 'chaude', taille: 'M', objets: true },
   serie: { matiere: 'merisier', lumiere: 'chaude', taille: 'M', objets: true },

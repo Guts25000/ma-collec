@@ -26,6 +26,13 @@ const saisie = boite('')
 export const filtreType = boite<TypeOeuvre | null>(null)
 const choisi = boite<Resultat | null>(null)
 
+/** Ouvre l'écran Ajouter avec cette recherche déjà lancée. */
+export function chercherPourAjouter(texte: string) {
+  filtreType.changer(null)
+  saisie.changer(texte)
+  aller('#/ajouter')
+}
+
 /** Ouvre l'aperçu d'un titre avant de l'ajouter. */
 export function voirApercu(r: Resultat) {
   choisi.changer(r)

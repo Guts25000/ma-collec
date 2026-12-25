@@ -1,12 +1,13 @@
-import { CalendarDays, CircleUserRound, House, LayoutGrid, Library, Plus, RefreshCw, Settings, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleUserRound, House, LayoutGrid, Library, Plus, RefreshCw, Search, Settings, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { dansTauri } from './catalogues/http'
-import { Annonces } from './composants/annonces'
+import { Annonces, annulerLeDernier } from './composants/annonces'
 import { Ascenseur } from './composants/Ascenseur'
 import { Avatar } from './composants/Avatar'
 import { Feuilles } from './composants/Feuilles'
 import { ICONE_TYPE } from './composants/icones'
 import { MenuFlottant } from './composants/menu'
+import { ouvrirRecherche, Recherche } from './composants/Recherche'
 import { useCollection, useProfil, useReglage } from './donnees/collection'
 import { useBoite } from './donnees/etat'
 import { Accueil } from './ecrans/Accueil'
@@ -20,7 +21,7 @@ import { Reglages } from './ecrans/Reglages'
 import { Retro } from './ecrans/Retro'
 import { Tirage } from './ecrans/Tirage'
 import { NOM_TYPE, TYPES, type TypeOeuvre } from './modele'
-import { aller, useRoute, type Ecran } from './route'
+import { useRoute, type Ecran } from './route'
 import { etatSynchro } from './synchro/moteur'
 
 export function App() {
@@ -64,6 +65,7 @@ export function App() {
       <Ascenseur scene={scene} />
       <BarreBas ecran={route.ecran} />
       <Feuilles />
+      <Recherche />
       <MenuFlottant />
       <Annonces />
     </div>
@@ -95,6 +97,7 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
   return (
     <nav className="barre-cote" aria-label="Menu">
       <p className="logo"><img src="./icone.png" alt="" /> Ma Collec'</p>
+      <button className="barre-recherche" onClick={ouvrirRecherche}><Search aria-hidden="true" /><span>Rechercher</span><kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd></button>
       <ul>
         <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage' || ecran === 'retro'} />
         <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />
@@ -161,16 +164,17 @@ function useApparence() {
   }, [choix])
 }
 
-/** Sur PC : « / » ou Ctrl+K ouvre la recherche. */
+/** Sur PC : « / » ou Ctrl+K ouvre la recherche, Ctrl+Z défait le dernier rangement. */
 function useRaccourcis() {
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
       const ici = e.target as HTMLElement
-      const raccourci = (e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !ici.closest('input, textarea, select'))
-      if (!raccourci || document.querySelector('dialog[open], .menu-voile')) return
+      if (document.querySelector('dialog[open], .menu-voile')) return
+      const ecrit = ici.closest?.('input, textarea, select')
+      const ctrl = e.ctrlKey || e.metaKey
+      if ((e.key.toLowerCase() === 'k' && ctrl) || (e.key === '/' && !ecrit)) ouvrirRecherche()
+      else if (!(e.key.toLowerCase() === 'z' && ctrl && !e.shiftKey && !ecrit && annulerLeDernier())) return
       e.preventDefault()
-      aller('#/ajouter')
-      requestAnimationFrame(() => document.getElementById('ajouter-recherche')?.focus())
     }
     addEventListener('keydown', touche)
     return () => removeEventListener('keydown', touche)

@@ -3,12 +3,12 @@ import { Plus, Search, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { Chat } from '../composants/Chat'
 import { Page } from '../composants/Page'
+import { BoutonSelection, Selection } from '../composants/Selection'
 import { Vignette } from '../composants/Vignette'
 import { useCollection } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
-import { NOM_STATUT, NOM_TYPE, simplifier, STATUTS, TYPES, type Statut, type TypeOeuvre } from '../modele'
+import { correspond, NOM_STATUT, NOM_TYPE, simplifier, STATUTS, TYPES, type Statut, type TypeOeuvre } from '../modele'
 import { TRIS, type Tri } from '../rangement'
-import { correspond } from './Bibliotheque'
 
 interface Filtres { texte: string; type: TypeOeuvre | null; statut: Statut | null; noteMin: number; tri: Tri }
 const FILTRES_VIDES: Filtres = { texte: '', type: null, statut: null, noteMin: 0, tri: 'ajout' }
@@ -27,6 +27,7 @@ export function Collec() {
       .filter((t) => (!f.type || t.type === f.type) && (!f.statut || t.statut === f.statut) && (t.note ?? 0) >= f.noteMin && correspond(t, q))
       .sort(TRIS[f.tri].comparer)
   }, [titres, f])
+  const ids = useMemo(() => liste.map((t) => t.id), [liste])
   const filtre = f.texte !== '' || !!f.type || !!f.statut || f.noteMin > 0
 
   if (!titres.length)
@@ -63,9 +64,11 @@ export function Collec() {
             {(Object.keys(TRIS) as Tri[]).map((k) => <option key={k} value={k}>{TRIS[k].nom}</option>)}
           </select>
           {filtre && <button className="lien" onClick={() => filtres.changer({ ...FILTRES_VIDES, tri: f.tri })}><X aria-hidden="true" /> Enlever les filtres</button>}
+          <BoutonSelection />
         </div>
       </div>
-      {!liste.length ? <div className="rien"><p>Aucun titre ne correspond à ces filtres.</p></div> : <ul className="grille">{liste.map((t) => <li key={t.id}><Vignette t={t} avecType={!f.type} /></li>)}</ul>}
+      {!liste.length ? <div className="rien"><p>Aucun titre ne correspond à ces filtres.</p></div> : <ul className="grille">{liste.map((t) => <li key={t.id}><Vignette t={t} avecType={!f.type} choix /></li>)}</ul>}
+      <Selection ids={ids} />
     </Page>
   )
 }

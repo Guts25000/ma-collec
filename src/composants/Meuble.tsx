@@ -2,14 +2,16 @@
  * Le meuble : les étagères d'une bibliothèque, avec leurs livres.
  *  - survol : le livre sort et pivote ; clic : il s'ouvre ;
  *  - glisser (ou appui long au doigt) : on le range où on veut ;
- *  - clic droit (ou appui long sans bouger) : le menu.
+ *  - clic droit (ou appui long sans bouger) : le menu ;
+ *  - pendant une sélection, un clic coche, et glisser emporte tout le paquet.
  */
-import { Ellipsis, Plus } from 'lucide-react'
+import { ChevronDown, ChevronUp, Ellipsis, Plus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
 import { createPortal } from 'react-dom'
-import { changerEtagere, creerEtagere, modifier, poser, useEtageres, useMeuble } from '../donnees/collection'
+import { changerEtagere, creerEtagere, modifier, useMeuble } from '../donnees/collection'
 import { avancer, annee, estAuBout, NOM_TYPE, nomStatut, progressionMini, type Titre, type TypeOeuvre } from '../modele'
-import { contenuDesEtageres, type Etagere } from '../rangement'
+import { useBoite } from '../donnees/etat'
+import { estCalculee, type Etagere } from '../rangement'
 import { aller } from '../route'
 import { annoncer } from './annonces'
 import { casiers, disposer, indexSous, PENTE, type ALivre } from './disposition'
@@ -17,17 +19,23 @@ import { gabarit } from './livre/composition'
 import { Livre } from './livre/Livre'
 import { LUMIERES } from './matieres'
 import { menuEtagere, menuObjet, menuTitre } from './menus'
+import { Coche } from './Coche'
+import { deplacer, menuPaquet, versNouvelleEtagere } from './paquet'
+import { basculer, clicDeSelection, enOrdre, selection } from './selection'
 import { DessinObjet, OBJETS, objetParDefaut } from './Objets'
 
-const TAILLES = { S: 0.8, M: 1, L: 1.24 }
+const TAILLES = { XS: 0.6, S: 0.8, M: 1, L: 1.24 }
 /** l'épaisseur des planches verticales entre deux étagères voisines */
 const MONTANT = 16
 
-interface Cible { etagere: string; index: number }
-interface Geste { id: string; x0: number; y0: number; dx: number; dy: number; pointeur: number; doigt: boolean; actif: boolean; leve: boolean; minuteur?: ReturnType<typeof setTimeout>; vitesse: number; x: number; y: number }
+/** `quai` : lâché sur la liste d'étagères qui s'affiche pendant le geste */
+interface Cible { etagere: string; index: number; quai?: boolean }
+const NOUVELLE = 'nouvelle'
+interface Geste { id: string; ids: string[]; x0: number; y0: number; dx: number; dy: number; pointeur: number; doigt: boolean; actif: boolean; leve: boolean; minuteur?: ReturnType<typeof setTimeout>; vitesse: number; x: number; y: number }
 
-export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Titre[]; cherche: (t: Titre) => boolean }) {
-  const etageres = useEtageres(type)
+/** `etageres` : celles qu'on montre (les tiennes ou des calculées) ; `vraies` : les tiennes, où l'on peut poser. */
+export function Meuble({ type, titres, etageres: visibles, contenu, vraies, replier }: { type: TypeOeuvre; titres: Titre[]; etageres: Etagere[]; contenu: Map<string, Titre[]>; vraies: Etagere[]; replier: (e: Etagere, oui: boolean) => void }) {
+  const choisis = useBoite(selection)
   const style = useMeuble(type)
   const boiteRef = useRef<HTMLDivElement>(null)
   const [largeur, setLargeur] = useState(0)
@@ -62,13 +70,9 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
   const planche = petit ? 40 : 46
   const pas = niche + planche
 
-  const contenu = useMemo(() => contenuDesEtageres(etageres, titres), [etageres, titres])
-  // l'étagère des abandonnés ne se montre que si elle sert
-  const visibles = useMemo(() => etageres.filter((e) => e.statut !== 'abandonne' || contenu.get(e.id)?.length), [etageres, contenu])
-
   const [survole, setSurvole] = useState<string | null>(null)
   const [ouvre, setOuvre] = useState<string | null>(null)
-  const [glisse, setGlisse] = useState<{ id: string; cible: Cible | null } | null>(null)
+  const [glisse, setGlisse] = useState<{ id: string; ids: string[]; cible: Cible | null } | null>(null)
   const geste = useRef<Geste | null>(null)
   const clone = useRef<HTMLDivElement>(null)
   const parId = useMemo(() => new Map(titres.map((t) => [t.id, t])), [titres])
@@ -91,13 +95,19 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
   /** la disposition de chaque étagère, avec un trou là où on s'apprête à poser le livre */
   const plan = useMemo(() => {
     const pris = glisse && parId.get(glisse.id)
+    // un livre seul quitte sa place ; un paquet reste visible, en transparence, pour que rien ne bouge sous la souris
+    const seul = glisse?.ids.length === 1 ? glisse.id : null
     const etages = visibles.map((e, i) => {
       const casier = places[i]
       const utile = casier.l - cote * 2
-      const livres = (contenu.get(e.id) ?? []).filter((t) => t.id !== glisse?.id).map((t) => mesurer(t, e))
-      const vise = pris && glisse.cible?.etagere === e.id ? { index: glisse.cible.index, livre: mesurer(pris, e) } : null
-      const d = disposer(livres, utile, vise)
-      return { ...casier, e, livres, d, utile, fixe: vise ? disposer(livres, utile) : d, haut: 0, rangees: 1, niche, pas }
+      const livres = (contenu.get(e.id) ?? []).filter((t) => t.id !== seul).map((t) => mesurer(t, e))
+      const vise = pris && !glisse.cible?.quai && glisse.cible?.etagere === e.id ? { index: glisse.cible.index, livre: mesurer(pris, e) } : null
+      const tout = disposer(livres, utile, vise)
+      const entier = vise ? disposer(livres, utile) : tout
+      // repliée : seulement sa première rangée
+      const premiere = (x: typeof tout) => (e.repliee ? { places: x.places.filter((p) => p.rang === 0), rangees: 1, trou: x.trou?.rang === 0 ? x.trou : null } : x)
+      const d = premiere(tout)
+      return { ...casier, e, livres, d, utile, fixe: premiere(entier), total: entier.rangees, caches: entier.places.length - premiere(entier).places.length, haut: 0, rangees: 1, niche, pas }
     })
     // les étagères d'une même ligne ont la même hauteur ; une ligne vide se fait toute petite
     let haut = 0
@@ -117,6 +127,13 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
   // ——— prendre, glisser, poser ———
 
   const viser = (x: number, y: number): Cible | null => {
+    const quai = document.elementFromPoint(x, y)?.closest<HTMLElement>('.quai')
+    if (quai) {
+      const sur = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-quai]')?.dataset.quai
+      return sur ? { etagere: sur, index: 0, quai: true } : null
+    }
+    // une étagère calculée se remplit toute seule : on n'y pose rien
+    if (!visibles[0] || estCalculee(visibles[0])) return null
     const r = boiteRef.current!.getBoundingClientRect()
     const { etages } = planRef.current
     const ligne = (etages.find((p) => y - r.top < p.haut + p.rangees * p.pas) ?? etages.at(-1))?.ligne
@@ -136,7 +153,10 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
   function commencer(g: Geste) {
     g.actif = true
     setSurvole(null)
-    setGlisse({ id: g.id, cible: viser(g.x, g.y) })
+    const s = selection.lire()
+    if (s && !s.has(g.id)) basculer(g.id, true)
+    g.ids = s ? enOrdre(selection.lire()!).filter((id) => parId.has(id)) : [g.id]
+    setGlisse({ id: g.id, ids: g.ids, cible: viser(g.x, g.y) })
     document.documentElement.classList.add('en-train-de-ranger')
   }
 
@@ -150,26 +170,33 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
 
   async function lacher(g: Geste) {
     const cible = viser(g.x, g.y)
-    const etage = cible && planRef.current.etages.find((p) => p.e.id === cible.etagere)
     const t = parId.get(g.id)
+    if (cible?.quai) {
+      const el = document.querySelector(`[data-quai="${CSS.escape(cible.etagere)}"]`)?.getBoundingClientRect()
+      const e = vraies.find((x) => x.id === cible.etagere)
+      if (el) await clone.current?.animate([{ transform: clone.current.style.transform }, { transform: `translate3d(${el.left + 12}px, ${el.top}px, 0) scale(0.12)`, opacity: 0.4 }], { duration: 200, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }).finished.catch(() => {})
+      if (e) await deplacer(g.ids, e)
+      else await versNouvelleEtagere(g.ids)
+      return finir()
+    }
+    const etage = cible && planRef.current.etages.find((p) => p.e.id === cible.etagere)
     if (!cible || !etage || !t) return finir()
     // le livre glisse jusqu'à sa place avant d'être posé
     const r = boiteRef.current!.getBoundingClientRect()
     const place = disposer(etage.livres, etage.utile, { index: cible.index, livre: mesurer(t, etage.e) }).trou!
     const x = r.left + etage.x + cote + place.x, y = r.top + etage.haut + place.rang * pas + niche - place.h
     await clone.current?.animate([{ transform: clone.current.style.transform }, { transform: `translate3d(${x}px, ${y}px, 0) rotate(0deg)` }], { duration: 190, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).finished.catch(() => {})
-    const avant = { statut: t.statut, etagere: t.etagere, rang: t.rang, commence_le: t.commence_le, fini_le: t.fini_le }
-    await poser(g.id, etage.e, cible.index)
+    // on se repère au livre d'après, pas à un numéro : ça reste juste même quand une recherche en cache
+    const paquet = new Set(g.ids)
+    const apres = etage.livres.slice(cible.index).find((l) => !paquet.has(l.id))
+    await deplacer(g.ids, vraies.find((e) => e.id === etage.e.id)!, apres?.id ?? null, g.ids.length > 1)
     finir()
-    if (etage.e.statut && etage.e.statut !== t.statut) {
-      annoncer(`${t.titre} passe dans «\u00a0${etage.e.nom}\u00a0».`, { nom: 'Annuler', faire: () => void modifier(t.id, avant) })
-    }
   }
 
   function appuyer(e: Pointeur, t: Titre) {
     if (e.button !== 0 || geste.current) return
     const r = (e.currentTarget as Element).getBoundingClientRect()
-    const g: Geste = { id: t.id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, pointeur: e.pointerId, doigt: e.pointerType === 'touch', actif: false, leve: false, vitesse: 0 }
+    const g: Geste = { id: t.id, ids: [t.id], x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, pointeur: e.pointerId, doigt: e.pointerType === 'touch', actif: false, leve: false, vitesse: 0 }
     if (g.doigt) {
       g.minuteur = setTimeout(() => { g.leve = true; navigator.vibrate?.(12); setSurvole(t.id) }, 340)
       // une fois le livre en main, la page ne doit plus défiler sous le doigt. On écoute l'élément touché lui-même :
@@ -199,7 +226,7 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
       }
       suivre(g)
       const c = viser(g.x, g.y)
-      setGlisse((avant) => (avant?.cible?.etagere === c?.etagere && avant?.cible?.index === c?.index ? avant : { id: g.id, cible: c }))
+      setGlisse((avant) => (avant?.cible?.etagere === c?.etagere && avant?.cible?.index === c?.index && avant?.cible?.quai === c?.quai ? avant : { id: g.id, ids: g.ids, cible: c }))
     }
     const relacher = (e: PointerEvent) => {
       const g = geste.current
@@ -208,7 +235,7 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
       if (g.actif) { bloquerClic(); void lacher(g) }
       else {
         // appui long sans bouger : le menu
-        if (g.leve) { bloquerClic(); setSurvole(null); const t = parId.get(g.id); if (t) menuTitre({ clientX: g.x, clientY: g.y }, t, etageres) }
+        if (g.leve) { bloquerClic(); setSurvole(null); const t = parId.get(g.id); if (t) menu({ clientX: g.x, clientY: g.y }, t) }
         geste.current = null
       }
     }
@@ -234,8 +261,12 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
     const tourner = () => {
       const g = geste.current
       if (g?.actif) {
-        const haut = 90 - g.y, bas = g.y - (innerHeight - 90)
-        if (haut > 0) scene.scrollTop -= haut / 7
+        // sur téléphone la liste des étagères est en bas : on défile juste au-dessus d'elle
+        const quai = document.querySelector('.quai'), q = quai?.getBoundingClientRect()
+        const dedans = q && g.x > q.left && g.x < q.right && g.y > q.top && g.y < q.bottom
+        const haut = 90 - g.y, bas = g.y - ((q && q.width > innerWidth * 0.8 ? q.top : innerHeight) - 90)
+        if (dedans) quai!.scrollTop += g.y > q.bottom - 34 ? 5 : g.y < q.top + 34 ? -5 : 0
+        else if (haut > 0) scene.scrollTop -= haut / 7
         else if (bas > 0) scene.scrollTop += bas / 7
       }
       r = requestAnimationFrame(tourner)
@@ -244,6 +275,12 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
     return () => cancelAnimationFrame(r)
   }, [!!glisse])
   useLayoutEffect(() => { if (glisse && geste.current) suivre(geste.current) }, [glisse, suivre])
+
+  const menu = (ou: { clientX: number; clientY: number }, t: Titre) => {
+    const s = selection.lire()
+    if (s?.has(t.id) && s.size > 1) menuPaquet(ou, enOrdre(s))
+    else menuTitre(ou, t, vraies, false, true)
+  }
 
   function ouvrir(t: Titre) {
     if (ouvre) return
@@ -257,14 +294,17 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
 
   const montre = survole && !glisse ? parId.get(survole) : null
   const pris = glisse && parId.get(glisse.id)
+  // la liste des étagères sort quand tout le meuble ne tient pas à l'écran, ou qu'on ne peut rien poser ici
+  const quai = glisse && (glisse.ids.length > 1 || plan.haut > innerHeight - 260 || !visibles[0] || estCalculee(visibles[0]))
+  const prisEnMain = glisse ? new Set(glisse.ids) : null
 
   return (
     <div className={`meuble matiere-${style.matiere} ${petit ? 'petit' : ''}`} style={{ '--lampe': LUMIERES[style.lumiere]?.couleur ?? LUMIERES.chaude.couleur, '--allumee': style.lumiere === 'eteinte' ? 0 : 1, '--cote': `${cote}px` } as CSSProperties}>
       <div className="corniche" aria-hidden="true" />
       <div className="montant gauche" aria-hidden="true" /><div className="montant droite" aria-hidden="true" />
       <div ref={boiteRef} className="etageres" style={{ height: plan.haut }}>
-        {largeur > 0 && plan.etages.map(({ e, d, haut, x, l, ligne, rangees, niche, pas }, i) => (
-          <section key={e.id} className={`etagere ${glisse?.cible?.etagere === e.id ? 'visee' : ''} ${x > 0 ? 'suivante' : ''}`} aria-label={e.nom} style={{ transform: `translate(${x}px, ${haut}px)`, width: l, height: rangees * pas, '--x': `${-x}px` } as CSSProperties}>
+        {largeur > 0 && plan.etages.map(({ e, d, haut, x, l, ligne, rangees, niche, pas, total, caches }, i) => (
+          <section key={e.id} data-etagere={e.id} className={`etagere ${glisse?.cible?.etagere === e.id && !glisse.cible.quai ? 'visee' : ''} ${x > 0 ? 'suivante' : ''}`} aria-label={e.nom} style={{ transform: `translate(${x}px, ${haut}px)`, width: l, height: rangees * pas, '--x': `${-x}px` } as CSSProperties}>
             {Array.from({ length: rangees }, (_, r) => {
               if (!proche(haut + r * pas, pas)) return null
               const info = montre && d.places.find((p) => p.id === montre.id)?.rang === r ? montre : null
@@ -276,13 +316,14 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
                     <div className="planche-chant">
                       {r === 0 ? <NomEtagere e={e} nombre={contenu.get(e.id)?.length ?? 0} /> : <span className="nom-suite" aria-hidden="true">{r < d.rangees && `${e.nom}, suite`}</span>}
                       <span className={`plaque ${info ? 'visible' : ''}`} aria-hidden="true">{info && <>{info.titre}<i>{[annee(info), info.note !== null && `${info.note}/10`].filter(Boolean).join('  ')}</i></>}</span>
-                      {r === 0 && <button className="planche-menu" aria-label={`Options de l'étagère ${e.nom}`} onClick={(ev) => menuEtagere(ev.currentTarget, e, visibles)}><Ellipsis aria-hidden="true" /></button>}
+                      {r === 0 && total > 1 && <button className="planche-replier" aria-expanded={!e.repliee} onClick={() => replier(e, !e.repliee)}>{e.repliee ? <>{caches} de plus<ChevronDown aria-hidden="true" /></> : <>Replier<ChevronUp aria-hidden="true" /></>}</button>}
+                      {r === 0 && <button className="planche-menu" aria-label={`Options de l'étagère ${e.nom}`} onClick={(ev) => menuEtagere(ev.currentTarget, e, visibles, (contenu.get(e.id) ?? []).map((t) => t.id), () => replier(e, !e.repliee))}><Ellipsis aria-hidden="true" /></button>}
                     </div>
                   </div>
                 </div>
               )
             })}
-            <Deco e={e} i={i} montrer={style.objets} k={k} l={l} niche={niche} cote={cote} pris={Math.max(0, ...[...d.places, ...(d.trou ? [d.trou] : [])].filter((p) => p.rang === rangees - 1).map((p) => p.x + p.l))} haut={(rangees - 1) * pas} />
+            <Deco e={e} i={i} montrer={style.objets && !estCalculee(e)} k={k} l={l} niche={niche} cote={cote} pris={Math.max(0, ...[...d.places, ...(d.trou ? [d.trou] : [])].filter((p) => p.rang === rangees - 1).map((p) => p.x + p.l))} haut={(rangees - 1) * pas} />
             {!d.places.length && !d.trou && <p className="etagere-vide" style={{ height: niche }}>{e.statut === 'en_cours' ? 'Rien en cours' : `Glisse ${type === 'serie' ? 'des séries' : `des ${NOM_TYPE[type].plusieurs.toLowerCase()}`} ici`}</p>}
             {d.trou && <span className="trou" style={{ width: d.trou.l, height: d.trou.h, transform: `translate(${cote + d.trou.x}px, ${d.trou.rang * pas + niche - d.trou.h}px)` }} />}
             <ul className="livres">
@@ -291,19 +332,20 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
                 const t = parId.get(p.id)!
                 const face = t.de_face ?? e.face
                 return (
-                  <li key={p.id} className={`place ${survole === p.id ? 'survolee' : ''} ${cherche(t) ? '' : 'estompee'} ${t.statut === 'abandonne' ? 'abandonnee' : ''}`}
+                  <li key={p.id} data-titre={p.id} className={`place ${survole === p.id && !choisis ? 'survolee' : ''} ${choisis?.has(p.id) ? 'choisie' : ''} ${prisEnMain?.has(p.id) ? 'emportee' : ''} ${t.statut === 'abandonne' ? 'abandonnee' : ''}`}
                     style={{ width: p.l, height: p.h, transform: `translate(${cote + p.x}px, ${p.rang * pas + niche - p.h}px)${p.penche && survole !== p.id ? ` rotate(-${PENTE}deg)` : ''}` }}
                     onPointerEnter={(ev) => { if (ev.pointerType === 'mouse' && !geste.current && !ouvre) setSurvole(p.id) }}
                     onPointerLeave={(ev) => { if (ev.pointerType === 'mouse' && !ouvre) setSurvole((s) => (s === p.id ? null : s)) }}
                     onPointerDown={(ev) => appuyer(ev, t)}
-                    onContextMenu={(ev) => { ev.preventDefault(); if (!geste.current?.doigt) menuTitre(ev, t, etageres) }}>
-                    <a href={`#/fiche/${t.id}`} draggable={false} aria-label={`${t.titre}, ${NOM_TYPE[t.type].un.toLowerCase()}`}
+                    onContextMenu={(ev) => { ev.preventDefault(); if (!geste.current?.doigt) menu(ev, t) }}>
+                    <a href={`#/fiche/${t.id}`} draggable={false} role={choisis ? 'checkbox' : undefined} aria-checked={choisis ? choisis.has(t.id) : undefined} aria-label={`${t.titre}, ${NOM_TYPE[t.type].un.toLowerCase()}`}
                       onFocus={(ev) => ev.currentTarget.matches(':focus-visible') && setSurvole(p.id)}
                       onBlur={() => setSurvole((s) => (s === p.id ? null : s))}
-                      onClick={(ev) => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); ouvrir(t) }}>
-                      <Livre t={t} echelle={k} sorti={survole === p.id} ouvre={ouvre === p.id} face={face} />
+                      onClick={(ev) => { if (clicDeSelection(ev, t.id)) return; ev.preventDefault(); ouvrir(t) }}>
+                      <Livre t={t} echelle={k} sorti={survole === p.id && !choisis} ouvre={ouvre === p.id} face={face} />
                     </a>
-                    {face && t.statut === 'en_cours' && <Avancement t={t} />}
+                    {choisis && <Coche oui={choisis.has(p.id)} />}
+                    {face && !choisis && t.statut === 'en_cours' && <Avancement t={t} />}
                   </li>
                 )
               })}
@@ -311,9 +353,25 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
           </section>
         ))}
       </div>
-      <div className="socle"><AjouterEtagere type={type} /></div>
+      <div className="socle">{!(visibles[0] && estCalculee(visibles[0])) && <AjouterEtagere type={type} />}</div>
       {pris && createPortal(
-        <div ref={clone} className="livre-en-main" aria-hidden="true"><Livre t={pris} echelle={k} sorti={!mesurer(pris, visibles[0]).face} face={mesurer(pris, etageres.find((e) => e.id === glisse.cible?.etagere) ?? visibles[0]).face} /></div>,
+        <div ref={clone} className="livre-en-main" aria-hidden="true">
+          {glisse.ids.length > 1 ? (
+            <span className="paquet">
+              {glisse.ids.filter((id) => id !== glisse.id).slice(0, 2).reverse().map((id) => <span key={id}><Livre t={parId.get(id)!} echelle={k * 0.8} face /></span>)}
+              <span><Livre t={pris} echelle={k * 0.8} face /></span>
+              <b>{glisse.ids.length}</b>
+            </span>
+          ) : <Livre t={pris} echelle={k} sorti={!mesurer(pris, visibles[0]).face} face={mesurer(pris, visibles.find((e) => e.id === glisse.cible?.etagere) ?? visibles[0]).face} />}
+        </div>,
+        document.body,
+      )}
+      {quai && createPortal(
+        <div className="quai" aria-hidden="true">
+          <p>Lâche sur une étagère</p>
+          {vraies.map((e) => <span key={e.id} data-quai={e.id} className={glisse.cible?.quai && glisse.cible.etagere === e.id ? 'vise' : ''}>{e.nom}</span>)}
+          <span data-quai={NOUVELLE} className={glisse.cible?.etagere === NOUVELLE ? 'vise' : ''}><Plus /> Nouvelle étagère</span>
+        </div>,
         document.body,
       )}
     </div>
@@ -358,8 +416,12 @@ function Avancement({ t }: { t: Titre }) {
   )
 }
 
+/** l'étagère à renommer dès que son nom sera dessiné (elle peut être plus bas que l'écran) */
+let aRenommer: string | null = null
+addEventListener('renommer-etagere', (ev) => { aRenommer = (ev as CustomEvent<string>).detail })
+
 function NomEtagere({ e, nombre }: { e: Etagere; nombre: number }) {
-  const [edition, setEdition] = useState(false)
+  const [edition, setEdition] = useState(aRenommer === e.id)
   const champ = useRef<HTMLInputElement>(null)
   // le menu « Renommer » passe par ici
   useEffect(() => {
@@ -367,8 +429,9 @@ function NomEtagere({ e, nombre }: { e: Etagere; nombre: number }) {
     addEventListener('renommer-etagere', ecouter)
     return () => removeEventListener('renommer-etagere', ecouter)
   }, [e.id])
-  useEffect(() => { if (edition) champ.current?.select() }, [edition])
+  useEffect(() => { if (edition) { aRenommer = null; champ.current?.select() } }, [edition])
 
+  if (estCalculee(e)) return <span className="nom fixe">{e.nom}<i>{nombre}</i></span>
   if (edition)
     return (
       <input ref={champ} className="nom-champ" defaultValue={e.nom} maxLength={40} aria-label="Nom de l'étagère" autoFocus

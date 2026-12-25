@@ -375,3 +375,15 @@ export function estAuBout(t: Titre): boolean {
   }
   return t.type !== 'jeu' && !!t.total && p >= t.total
 }
+
+/** Le texte où l'on cherche un titre : noms, auteur, genres, acteurs et personnages. Calculé une fois par titre. */
+const cherchables = new WeakMap<Titre, string>()
+export function correspond(t: Titre, q: string): boolean {
+  if (!q) return true
+  let texte = cherchables.get(t)
+  if (texte === undefined) {
+    texte = simplifier([t.titre, t.titre_original, t.auteur, ...t.genres, ...(t.distribution ?? []).flatMap((r) => [r.acteur, r.personnage])].filter(Boolean).join(' '))
+    cherchables.set(t, texte)
+  }
+  return texte.includes(q)
+}

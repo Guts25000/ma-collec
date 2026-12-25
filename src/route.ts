@@ -12,6 +12,7 @@ function lire(sens: Route['sens']): Route {
 
 const route = boite<Route>(lire('avance'))
 export const useRoute = () => useBoite(route)
+export const routeActuelle = () => route.lire()
 
 /** nombre d'écrans ouverts depuis le lancement : sert à savoir si « Retour » a où aller */
 let profondeur = 0

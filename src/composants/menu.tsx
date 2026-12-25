@@ -12,7 +12,7 @@ export interface Entree {
   inactif?: boolean
   sous?: Entree[]
 }
-interface Ouvert { x: number; y: number; titre?: string; entrees: (Entree | null)[]; retourA: Element | null }
+interface Ouvert { x: number; y: number; haut: number; titre?: string; entrees: (Entree | null)[]; retourA: Element | null }
 
 const menu = boite<Ouvert | null>(null)
 
@@ -22,6 +22,7 @@ export function ouvrirMenu(ou: { clientX: number; clientY: number } | Element, e
   menu.changer({
     x: r ? r.left : (ou as { clientX: number }).clientX,
     y: r ? r.bottom + 6 : (ou as { clientY: number }).clientY,
+    haut: r ? r.top - 6 : (ou as { clientY: number }).clientY,
     titre,
     entrees: entrees.filter((e) => e !== false),
     retourA: ou instanceof Element ? ou : document.activeElement,
@@ -45,7 +46,7 @@ function Menu({ m }: { m: Ouvert }) {
     const el = cadre.current!
     const { offsetWidth: l, offsetHeight: h } = el
     const left = Math.max(8, Math.min(m.x, innerWidth - l - 8))
-    const top = m.y + h > innerHeight - 8 ? Math.max(8, m.y - h) : m.y
+    const top = m.y + h > innerHeight - 8 ? Math.max(8, m.haut - h) : m.y
     setPlace({ left, top, origine: `${m.x - left}px ${top < m.y ? h : 0}px` })
     el.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
   }, [m, pile])
@@ -82,7 +83,7 @@ function Menu({ m }: { m: Ouvert }) {
         )}
         {entrees.map((e, i) =>
           e === null ? <hr key={i} /> : (
-            <button key={e.nom} role={e.coche === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={e.coche} disabled={e.inactif} className={e.danger ? 'danger' : ''}
+            <button key={`${i} ${e.nom}`} role={e.coche === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={e.coche} disabled={e.inactif} className={e.danger ? 'danger' : ''}
               onClick={() => { if (e.sous) setPile((p) => [...p, { nom: e.nom, entrees: e.sous! }]); else { fermerMenu(); e.faire?.() } }}>
               {e.Icone && <e.Icone aria-hidden="true" />}
               <span>{e.nom}</span>

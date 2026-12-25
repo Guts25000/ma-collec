@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { CalendarDays, CircleUserRound, ClipboardPaste, ImagePlus, Library, ListChecks, Paintbrush, Plus, RotateCcw, Trash2, UsersRound, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { ClipboardPaste, Compass, ImagePlus, Layers, Library, ListChecks, Plus, RotateCcw, Search, Trash2, Undo2, X, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -268,7 +268,7 @@ function DecorerMeuble({ type }: { type: TypeOeuvre }) {
       <section>
         <h3>Taille des livres</h3>
         <div className="segments plein" role="radiogroup" aria-label="Taille des livres">
-          {(['S', 'M', 'L'] as const).map((x) => <button key={x} role="radio" aria-checked={m.taille === x} onClick={() => void changerMeuble(type, { taille: x })}>{{ S: 'Petite', M: 'Moyenne', L: 'Grande' }[x]}</button>)}
+          {(['XS', 'S', 'M', 'L'] as const).map((x) => <button key={x} role="radio" aria-checked={m.taille === x} onClick={() => void changerMeuble(type, { taille: x })}>{{ XS: 'Mini', S: 'Petite', M: 'Moyenne', L: 'Grande' }[x]}</button>)}
         </div>
       </section>
       <label className="rangee-reglage"><span><b>Objets déco</b><span className="petit-texte">Ils se posent là où il reste de la place. Clique sur un objet pour en changer.</span></span><span className="interrupteur"><input type="checkbox" checked={m.objets} onChange={(e) => void changerMeuble(type, { objets: e.target.checked })} /><i /></span></label>
@@ -325,20 +325,20 @@ function DatesManquantes() {
 
 function Nouveautes() {
   const doigt = matchMedia('(pointer: coarse)').matches
-  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '2') }
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '2.1') }
   const liste: [LucideIcon, string, string][] = [
-    [Library, "Range comme tu veux", `Une bibliothèque par type. ${doigt ? 'Reste appuyé sur un livre, puis glisse-le' : 'Glisse un livre'} pour le déplacer, et touche le nom d'une étagère pour le changer.`],
-    [Paintbrush, 'Personnalise tout', `${doigt ? 'Appui long' : 'Clic droit'} sur un livre pour changer son image ou sa tranche. Le pinceau change le bois et la lumière du meuble.`],
-    [UsersRound, 'Qui joue dedans', 'Personnages, acteurs et voix françaises sur chaque fiche.'],
-    [CalendarDays, 'Ton calendrier', "Ce que t'as commencé et fini, jour par jour, et ce qui sort bientôt."],
-    [CircleUserRound, 'Ton compte', "Ton pseudo, ta photo, ton top 5, ton activité et la rétro de ton année."],
-    [ListChecks, 'Remplis tes étagères', `Dans «\u00a0Ajouter\u00a0», des classiques à cocher d'un ${doigt ? 'doigt' : 'clic'}.`],
+    [ListChecks, 'Déplace-en plein d’un coup', doigt ? 'Touche «\u00a0Sélectionner\u00a0», choisis tes livres, puis «\u00a0Déplacer\u00a0».' : 'Entoure tes livres à la souris, ou Ctrl+clic, puis glisse le paquet où tu veux.'],
+    [Library, 'Toutes tes étagères sous la main', 'Quand tu tiens un livre, elles s’affichent\u00a0: lâche-le dessus, sans faire défiler.'],
+    [Layers, 'Range autrement', 'Par genre, note, décennie, de A à Z… sans toucher à tes étagères.'],
+    [Compass, 'Va droit au but', 'Saute à une étagère, replie celles qui prennent trop de place.'],
+    doigt ? [Search, 'La recherche trie pour toi', 'Tape un titre ou un acteur\u00a0: il ne reste que ce que tu cherches.'] : [Search, 'Ctrl K', 'Retrouve un titre, un acteur ou une étagère depuis n’importe où.'],
+    [Undo2, 'Oups', doigt ? 'Chaque déplacement groupé peut s’annuler juste après.' : 'Ctrl+Z défait ton dernier rangement.'],
   ]
   return (
-    <Feuille titre="Ma Collec' 2" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 2.1" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
-        <h3>Ta collec' a refait la déco</h3>
+        <h3>Même avec 500 titres, tu t'y retrouves</h3>
         <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
         <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
       </div>
