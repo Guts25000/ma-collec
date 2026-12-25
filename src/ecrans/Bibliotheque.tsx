@@ -9,7 +9,7 @@ import { Page } from '../composants/Page'
 import { Vignette } from '../composants/Vignette'
 import { changerReglage, useCollection, useReglage } from '../donnees/collection'
 import { boite } from '../donnees/etat'
-import { NOM_TYPE, simplifier, TYPES, type Titre, type TypeOeuvre } from '../modele'
+import { NOM_TYPE, nomStatut, simplifier, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { TRIS } from '../rangement'
 import { filtreType } from './Ajouter'
 
@@ -33,7 +33,7 @@ export function Bibliotheque({ type }: { type: TypeOeuvre }) {
     <Page
       titre={plusieurs}
       className="bibliotheque"
-      sousTitre={titres.length > 0 && `${titres.length} ${(titres.length > 1 ? plusieurs : NOM_TYPE[type].un).toLowerCase()}${finis ? `, dont ${finis} fini${feminin ? 'e' : ''}${finis > 1 ? 's' : ''}` : ''}`}
+      sousTitre={titres.length > 0 && `${titres.length} ${(titres.length > 1 ? plusieurs : NOM_TYPE[type].un).toLowerCase()}${finis ? `, dont ${finis} ${nomStatut('fini', type, finis > 1).toLowerCase()}` : ''}`}
       actions={titres.length > 0 && (
         <>
           <label className="champ-recherche biblio-recherche">

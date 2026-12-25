@@ -5,10 +5,10 @@ import { Defilant } from './Defilant'
 import { ouvrirFeuille } from './fenetre'
 import { Portrait } from './Portrait'
 
-export function Distribution({ t, charge }: { t: Titre; charge: boolean }) {
+export function Distribution({ t, etat, reessayer }: { t: Titre; etat: 'charge' | 'rate' | 'fini'; reessayer: () => void }) {
   const roles = t.distribution ?? []
   const titre = t.type === 'manga' || (roles.length > 0 && roles.every((r) => !r.acteur)) ? 'Personnages' : t.type === 'film' || t.type === 'serie' ? 'Acteurs et personnages' : 'Personnages et voix'
-  if (!roles.length && charge)
+  if (!roles.length && etat === 'charge')
     return (
       <section className="distribution">
         <h2>{titre}</h2>
@@ -22,7 +22,7 @@ export function Distribution({ t, charge }: { t: Titre; charge: boolean }) {
         <button className="lien" onClick={() => ouvrirFeuille({ sorte: 'roles', id: t.id })}><Pencil aria-hidden="true" /> {roles.length ? 'Corriger' : 'Ajouter'}</button>
       </div>
       {!roles.length ? (
-        <p className="doux distribution-vide"><UsersRound aria-hidden="true" /> Pas trouvé qui joue dedans. Tu peux ajouter les personnages toi-même.</p>
+        <p className="doux distribution-vide"><UsersRound aria-hidden="true" /> {etat === 'rate' ? <span>Le catalogue n'a pas répondu. <button className="lien" onClick={reessayer}>Réessayer</button></span> : 'Pas trouvé qui joue dedans. Tu peux ajouter les personnages toi-même.'}</p>
       ) : (
         <>
           <Defilant nom={titre} className="roles">

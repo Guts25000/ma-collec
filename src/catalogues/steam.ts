@@ -61,6 +61,14 @@ export async function chercherSteam(recherche: string, signal?: AbortSignal): Pr
   return classer(liste, recherche)
 }
 
+const image = (id: string, fichier: string) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/${fichier}`
+
+/** Dans un navigateur, Steam refuse les recherches mais laisse lire ses images : on vérifie que la jaquette existe. */
+export async function jaquetteSteam(id: string, signal?: AbortSignal): Promise<string | null> {
+  const url = image(id, 'library_600x900_2x.jpg')
+  return fetch(url, { method: 'HEAD', signal }).then((r) => (r.ok ? url : null), () => null)
+}
+
 export async function genresSteam(id: string, signal?: AbortSignal): Promise<Partial<Titre>> {
   const rep = await json<Record<string, { success: boolean; data?: { genres?: { description: string }[] } }>>(
     adresse('https://store.steampowered.com/api/appdetails', { appids: id, l: 'french', cc: 'FR', filters: 'genres' }),

@@ -10,6 +10,8 @@
     "sql:allow-execute",
     "dialog:allow-save",
     "fs:allow-write-text-file",
+    "updater:default",
+    "process:allow-restart",
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] },
     {
       "identifier": "http:default",
@@ -24,6 +26,8 @@
         { "url": "https://*.anilist.co/*" },
         { "url": "https://api.themoviedb.org/*" },
         { "url": "https://image.tmdb.org/*" },
+        { "url": "https://api.jikan.moe/*" },
+        { "url": "https://cdn.myanimelist.net/*" },
         { "url": "https://*.supabase.co/*" }
       ]
     }

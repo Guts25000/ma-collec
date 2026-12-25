@@ -92,7 +92,7 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
 
   return (
     <nav className="barre-cote" aria-label="Menu">
-      <p className="logo"><img src="./icone.svg" alt="" /> Ma Collec'</p>
+      <p className="logo"><img src="./icone.png" alt="" /> Ma Collec'</p>
       <ul>
         <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage'} />
         <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />

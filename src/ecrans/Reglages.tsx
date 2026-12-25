@@ -1,6 +1,6 @@
 /** Les réglages : thème, clé TMDB, synchro, sauvegarde. */
 import { Check, Copy, Download, ExternalLink, Monitor, Moon, RefreshCw, Smartphone, Sun, Upload } from 'lucide-react'
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { renderSVG } from 'uqr'
 import scriptSql from '../../supabase/schema.sql?raw'
 import { cleTmdbValide } from '../catalogues/tmdb'
@@ -9,6 +9,8 @@ import { annoncer } from '../composants/annonces'
 import { Page } from '../composants/Page'
 import { changerReglage, reglages, useCollection, useReglage } from '../donnees/collection'
 import { useBoite } from '../donnees/etat'
+import { chercherMaj, etatMaj, installerMaj, versionInstallee } from '../donnees/maj'
+import { dansTauri } from '../catalogues/http'
 import { creerSauvegarde, importer } from '../donnees/sauvegarde'
 import { codeDeLiaison, etatSynchro, lireCodeDeLiaison, seConnecter, seDeconnecter, synchroniser } from '../synchro/moteur'
 
@@ -19,6 +21,7 @@ export function Reglages() {
       <Synchro />
       <CleTmdb />
       <Sauvegarde />
+      <Version />
       <Sources />
     </Page>
   )
@@ -318,6 +321,36 @@ function Sauvegarde() {
         <label className="bouton"><Upload aria-hidden="true" /> Importer<input ref={fichier} id="import-fichier" type="file" accept=".json,application/json" onChange={(e) => void lire(e.target.files?.[0])} /></label>
       </div>
       {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      </div>
+    </section>
+  )
+}
+
+function Version() {
+  const etat = useBoite(etatMaj)
+  const [version, setVersion] = useState('')
+  useEffect(() => { void versionInstallee().then(setVersion) }, [])
+  return (
+    <section>
+      <h2>Mises à jour</h2>
+      <div className="groupe">
+        <div className="rangee-reglage">
+          <span>
+            <b>Ma Collec' {version}</b>
+            <span className={etat.phase === 'erreur' ? 'petit-texte erreur' : 'petit-texte'} role="status">
+              {!dansTauri ? 'La version web se met à jour toute seule.'
+                : etat.phase === 'prete' ? `La version ${etat.version} est disponible.${etat.notes ? ` ${etat.notes}` : ''}`
+                : etat.phase === 'telecharge' ? `Téléchargement${etat.part === null ? '…' : `\u00a0: ${Math.round(etat.part * 100)}\u00a0%`}`
+                : etat.phase === 'installe' ? "Installation… L'appli va redémarrer."
+                : etat.phase === 'erreur' ? etat.message
+                : etat.phase === 'a_jour' ? 'Tu as la dernière version.'
+                : 'Vérifiées à chaque ouverture.'}
+            </span>
+          </span>
+          {dansTauri && (etat.phase === 'prete'
+            ? <button className="bouton fort" onClick={() => void installerMaj()}>Mettre à jour</button>
+            : <button className="bouton" disabled={['cherche', 'telecharge', 'installe'].includes(etat.phase)} onClick={() => void chercherMaj()}>{etat.phase === 'cherche' ? 'Vérification…' : 'Vérifier'}</button>)}
+        </div>
       </div>
     </section>
   )

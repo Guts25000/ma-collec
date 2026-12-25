@@ -10,7 +10,7 @@
  * change, donc deux appareils peuvent ranger en même temps sans se marcher dessus.
  */
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
-import { cleDeTri, identifiant, NOM_TYPE, STATUTS, type Statut, type Titre, type TypeOeuvre } from './modele'
+import { cleDeTri, identifiant, nomStatut, STATUTS, type Statut, type Titre, type TypeOeuvre } from './modele'
 import type { Objet } from './donnees/stockage'
 
 export interface Etagere {
@@ -30,8 +30,7 @@ const RANG_DE_DEPART: Record<Statut, string> = { en_cours: 'a0', a_faire: 'a1', 
 export const idEtagereDeStatut = (type: TypeOeuvre, statut: Statut) => identifiant(type, 'etagere', statut)
 
 function etagereDeDepart(type: TypeOeuvre, statut: Statut): Etagere {
-  const e = NOM_TYPE[type].feminin ? 'es' : 's'
-  const nom = { en_cours: 'En cours', a_faire: 'À faire', fini: `Fini${e}`, abandonne: `Abandonné${e}` }[statut]
+  const nom = nomStatut(statut, type, statut !== 'en_cours' && statut !== 'a_faire')
   return { id: idEtagereDeStatut(type, statut), type, nom, statut, rang: RANG_DE_DEPART[statut], face: statut === 'en_cours', deco: null }
 }
 

@@ -8,7 +8,7 @@ import { Ellipsis, Plus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
 import { createPortal } from 'react-dom'
 import { changerEtagere, creerEtagere, modifier, poser, useEtageres, useMeuble } from '../donnees/collection'
-import { avancer, annee, estAuBout, NOM_TYPE, progressionCourte, type Titre, type TypeOeuvre } from '../modele'
+import { avancer, annee, estAuBout, NOM_TYPE, nomStatut, progressionCourte, type Titre, type TypeOeuvre } from '../modele'
 import { contenuDesEtageres, type Etagere } from '../rangement'
 import { aller } from '../route'
 import { annoncer } from './annonces'
@@ -333,7 +333,7 @@ function Avancement({ t }: { t: Titre }) {
         <button aria-label={`${t.titre} : avancer d'un`} onClick={() => void (async () => {
           const suite = avancer(t)
           await modifier(t.id, suite)
-          if (estAuBout({ ...t, ...suite })) annoncer(`${t.titre}\u00a0: c'était le dernier\u00a0!`, { nom: 'Ranger dans les finis', faire: () => void modifier(t.id, { statut: 'fini' }) })
+          if (estAuBout({ ...t, ...suite })) annoncer(`${t.titre}\u00a0: c'était le dernier\u00a0!`, { nom: `Ranger dans «\u00a0${nomStatut('fini', t.type, true)}\u00a0»`, faire: () => void modifier(t.id, { statut: 'fini' }) })
         })()}><Plus aria-hidden="true" /></button>
       )}
     </div>

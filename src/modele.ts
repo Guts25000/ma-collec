@@ -112,11 +112,20 @@ export const NOM_TYPE: Record<TypeOeuvre, { un: string; plusieurs: string; femin
   anime: { un: 'Animé', plusieurs: 'Animés' },
 }
 
+/** Les noms passe-partout, quand tous les types sont mélangés. */
 export const NOM_STATUT: Record<Statut, string> = {
   a_faire: 'À faire',
   en_cours: 'En cours',
   fini: 'Fini',
   abandonne: 'Abandonné',
+}
+
+/** Un film se voit, un manga se lit : le bon mot pour chaque type, au singulier ou pour nommer une étagère. */
+export function nomStatut(s: Statut, type: TypeOeuvre, pluriel = false): string {
+  if (s === 'en_cours') return 'En cours'
+  if (s === 'a_faire') return type === 'jeu' ? 'À faire' : type === 'manga' ? 'À lire' : 'À voir'
+  const base = s === 'abandonne' ? 'Abandonné' : type === 'film' ? 'Vu' : 'Fini'
+  return base + (NOM_TYPE[type].feminin ? 'e' : '') + (pluriel ? 's' : '')
 }
 
 export const PLATEFORMES: Record<TypeOeuvre, string[]> = {

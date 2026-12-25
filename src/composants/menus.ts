@@ -3,7 +3,7 @@ import {
   ArrowDown, ArrowDownUp, ArrowUp, BookOpen, Bookmark, Check, CircleDashed, Flower2, FolderInput, Image, Paintbrush, PanelsTopLeft, Pencil, Play, Plus, Trash2, X,
 } from 'lucide-react'
 import { changerEtagere, decalerEtagere, modifier, poser, restaurer, restaurerEtagere, supprimer, supprimerEtagere, tousLesTitres, trierEtagere } from '../donnees/collection'
-import { avancer, estAuBout, NOM_STATUT, STATUTS, type Titre } from '../modele'
+import { avancer, estAuBout, nomStatut, STATUTS, type Titre } from '../modele'
 import { etagereDuTitre, TRIS, type Etagere, type Tri } from '../rangement'
 import { aller } from '../route'
 import { annoncer } from './annonces'
@@ -25,7 +25,7 @@ export function menuTitre(ou: Ou, t: Titre, etageres: Etagere[], depuisLaFiche =
   const face = t.de_face ?? ici.face
   const suite: (Entree | null | false)[] = [
     !depuisLaFiche && { nom: 'Ouvrir la fiche', Icone: BookOpen, faire: () => aller(`#/fiche/${t.id}`) },
-    { nom: 'Statut', Icone: CircleDashed, sous: STATUTS.map((s) => ({ nom: NOM_STATUT[s], Icone: ICONE_STATUT[s], coche: t.statut === s, faire: () => void modifier(t.id, { statut: s }) })) },
+    { nom: 'Statut', Icone: CircleDashed, sous: STATUTS.map((s) => ({ nom: nomStatut(s, t.type), Icone: ICONE_STATUT[s], coche: t.statut === s, faire: () => void modifier(t.id, { statut: s }) })) },
     t.statut === 'en_cours' && t.type !== 'film' && !estAuBout(t) && { nom: t.type === 'jeu' ? 'Ajouter une heure' : t.type === 'manga' ? 'Avancer d’un tome' : 'Avancer d’un épisode', Icone: Plus, faire: () => void modifier(t.id, avancer(t)) },
     {
       nom: 'Déplacer vers', Icone: FolderInput,

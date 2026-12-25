@@ -1,15 +1,15 @@
 /** Les contrôles de la fiche : statut, note, progression, dates. */
 import { Minus, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { avancer, episodesDeLaSaison, NOM_STATUT, STATUTS, type Statut, type Titre } from '../modele'
+import { avancer, episodesDeLaSaison, nomStatut, STATUTS, type Statut, type Titre, type TypeOeuvre } from '../modele'
 import { ICONE_STATUT } from './menus'
 
-export function ChoixStatut({ valeur, changer, nom = 'Statut' }: { valeur: Statut | null; changer: (s: Statut) => void; nom?: string }) {
+export function ChoixStatut({ type, valeur, changer, nom = 'Statut' }: { type: TypeOeuvre; valeur: Statut | null; changer: (s: Statut) => void; nom?: string }) {
   return (
     <div className="segments statuts" role="radiogroup" aria-label={nom}>
       {STATUTS.map((s) => {
         const Icone = ICONE_STATUT[s]
-        return <button key={s} role="radio" aria-checked={valeur === s} onClick={() => changer(s)}><Icone aria-hidden="true" />{NOM_STATUT[s]}</button>
+        return <button key={s} role="radio" aria-checked={valeur === s} onClick={() => changer(s)}><Icone aria-hidden="true" />{nomStatut(s, type)}</button>
       })}
     </div>
   )

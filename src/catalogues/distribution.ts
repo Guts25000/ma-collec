@@ -30,6 +30,7 @@ function modele(dedans: string): string {
   const valeurs = Object.fromEntries(reste.flatMap((r) => { const m = r.match(/^([\w ]+?)\s*=\s*([\s\S]*)$/); return m ? [[m[1].toLowerCase(), m[2]]] : [] }))
   const libres = reste.filter((r) => !/^[\w ]+?\s*=/.test(r))
   if (/^doublage$/i.test(nom)) return valeurs.vf ? `(VF : ${valeurs.vf.replace(/[()]/g, '')})` : ''
+  if (/^V[OF]$/i.test(nom)) return nom.toUpperCase()
   if (/^lien$/i.test(nom)) return valeurs.texte || valeurs.fr || libres[0] || ''
   if (/^(langue|lang|nobr|nowrap|citation|japonais|coréen|unité|date|petit|abréviation|abbr)$/i.test(nom)) return libres[/^lang/i.test(nom) ? 1 : 0] ?? ''
   if (/^(Dr|Pr|M\.|Mme|Mlle|Mr|Lt|Cne|Cdt|Col|Gal|Sgt|St|Ste|Me)$/.test(nom)) return [nom, libres[0]].filter(Boolean).join(' ')
@@ -108,7 +109,11 @@ export function lireDistributionJeu(texte: string): Role[] {
   return section(texte, 'Distribution|Doublage|Voix')
     .split('\n')
     .flatMap((ligne) => {
-      const m = ligne.replace(/^[*:# ]+/, '').trim().match(/^([^:]{2,50}?)\s*:\s*(\p{Lu}[^:;,(]{3,40})/u)
+      const propre = ligne.replace(/^[*:# ]+/, '').trim()
+      // « Zelda (VO : Yū Shimamura ; VF : Adeline Chetail) »
+      const entre = propre.match(/^([^:(]{2,60}?)\s*\((?:VO|voix)[^:()]*:\s*([^;:()]{3,40}?)\s*(?:;\s*VF\s*:\s*([^;:()]{3,40}?)\s*)?\)/iu)
+      if (entre) return [role({ personnage: nomDuPersonnage(entre[1]), acteur: entre[2].trim(), vf: entre[3]?.trim() ?? null })]
+      const m = propre.match(/^([^:(]{2,50}?)\s*:\s*(\p{Lu}[^:;,()]{3,40})/u)
       return m && / /.test(m[2].trim()) && !/^(Version|Studio|Direction|Adaptation|Source)/i.test(m[1]) ? [role({ personnage: m[1].replace(/\s*\([^)]*\)/g, '').trim(), acteur: m[2].trim() })] : []
     })
     .slice(0, MAX_ROLES)

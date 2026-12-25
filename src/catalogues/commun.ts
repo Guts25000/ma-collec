@@ -14,6 +14,10 @@ export interface Resultat {
   infos: Partial<Titre>
   /** autres noms connus, pour classer les résultats et retrouver la page Wikipédia */
   autresTitres?: string[]
+  /** la page de Wikipédia en français, quand on ne peut pas demander le résumé à Steam */
+  page?: string
+  /** sa fiche sur Wikidata, qui connaît son numéro Steam */
+  wikidata?: string
 }
 
 export const resultat = (r: Omit<Resultat, 'cle'>): Resultat => ({

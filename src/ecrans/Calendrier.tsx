@@ -10,7 +10,7 @@ import { Affiche } from '../composants/Vignette'
 import { useAVenir, type AVenir } from '../donnees/avenir'
 import { useCollection } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
-import { NOM_TYPE, type Titre } from '../modele'
+import { NOM_TYPE, nomStatut, type Titre } from '../modele'
 
 /** gardé en mémoire : en revenant d'une fiche, on retrouve le même mois */
 const mois = boite(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
@@ -136,7 +136,7 @@ function Mois({ m, periodes, aVenir, choisi, choisir }: { m: Date; periodes: Per
 const court = (ms: number) => new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 function phrase(p: Periode): string {
   if (p.ouverte) return `en cours depuis le ${court(p.debut)}`
-  if (!p.debutConnu) return `fini le ${court(p.fin)}`
+  if (!p.debutConnu) return `${nomStatut(p.t.statut, p.t.type).toLowerCase()} le ${court(p.fin)}`
   return p.debut === p.fin ? `le ${court(p.debut)}` : `du ${court(p.debut)} au ${court(p.fin)}`
 }
 
@@ -148,7 +148,7 @@ function JourChoisi({ jour, titres, periodes, aVenir }: { jour: string; titres: 
     const l: { t: Titre; texte: string; Icone: typeof Play }[] = []
     for (const p of periodes) {
       if (p.debutConnu && p.debut === ms && p.fin !== ms) l.push({ t: p.t, texte: `Commencé${NOM_TYPE[p.t.type].feminin ? 'e' : ''}`, Icone: Play })
-      if (p.finConnue && p.fin === ms) l.push({ t: p.t, texte: p.t.statut === 'abandonne' ? 'Abandonné' : `Fini${NOM_TYPE[p.t.type].feminin ? 'e' : ''}`, Icone: Check })
+      if (p.finConnue && p.fin === ms) l.push({ t: p.t, texte: nomStatut(p.t.statut, p.t.type), Icone: Check })
     }
     for (const t of titres) for (const e of t.historique) if ((e.quoi === 'progres' || e.quoi === 'note') && cleJour(e.le) === jour) l.push({ t, texte: raconter(e, t), Icone: Play })
     for (const x of aVenir) if (x.le === jour) l.push({ t: x.t, texte: x.nom, Icone: CalendarClock })

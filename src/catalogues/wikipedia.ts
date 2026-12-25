@@ -18,6 +18,7 @@ interface Page {
   extract?: string
   langlinks?: { lang: string; title: string }[]
   thumbnail?: { source: string; width: number; height: number }
+  pageprops?: { wikibase_item?: string }
   missing?: boolean
   revisions?: { slots: { main: { content: string } } }[]
 }
@@ -75,7 +76,8 @@ export async function chercherWikipedia(type: 'film' | 'jeu', recherche: string,
       generator: 'search',
       gsrsearch: `${texte} articletopic:${filtre.theme}`,
       gsrlimit: 20,
-      prop: 'description|langlinks',
+      prop: 'description|langlinks|pageprops',
+      ppprop: 'wikibase_item',
       lllang: 'en',
       lllimit: 100,
     }, signal)
@@ -107,6 +109,7 @@ export async function chercherWikipedia(type: 'film' | 'jeu', recherche: string,
       annee: an,
       affiche,
       autresTitres: original ? [original] : [],
+      wikidata: p.pageprops?.wikibase_item,
       infos: {
         source_api: 'wikipedia',
         id_api: p.title,
@@ -118,6 +121,15 @@ export async function chercherWikipedia(type: 'film' | 'jeu', recherche: string,
     })
   })
   return classer(liste, recherche)
+}
+
+/** Le numéro Steam d'un jeu, d'après sa fiche Wikidata. */
+export async function numeroSteam(fiche: string, signal?: AbortSignal): Promise<string | null> {
+  const rep = await json<{ claims?: { P1733?: { mainsnak: { datavalue?: { value: string } } }[] } }>(
+    adresse('https://www.wikidata.org/w/api.php', { action: 'wbgetclaims', format: 'json', origin: '*', entity: fiche, property: 'P1733' }), { signal, delai: 5000 },
+  )
+  const numero = rep.claims?.P1733?.[0]?.mainsnak.datavalue?.value
+  return /^\d+$/.test(numero ?? '') ? numero! : null
 }
 
 /** Les images principales de plusieurs pages d'un coup, retrouvées par le nom demandé (50 au plus). */

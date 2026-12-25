@@ -4,6 +4,8 @@ src-tauri/target
 src-tauri/gen/schemas
 *.log
 .DS_Store
-# clé de signature Android : à garder précieusement, jamais à publier
+# la clé qui signe les mises à jour : à garder pour toi, jamais à publier
+*.key
+*.key.pub
 *.jks
 keystore.properties

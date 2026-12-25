@@ -34,8 +34,18 @@ export async function enregistrerFichier(nom: string, contenu: string): Promise<
     await writeTextFile(chemin, contenu)
     return true
   }
+  // sur iPhone : la feuille de partage (« Enregistrer dans Fichiers », AirDrop, mail…)
+  const fichier = new File([contenu], nom, { type: 'application/json' })
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fichier] })) {
+    try {
+      await navigator.share({ files: [fichier] })
+      return true
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return false
+    }
+  }
   const lien = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(new Blob([contenu], { type: 'application/json' })),
+    href: URL.createObjectURL(fichier),
     download: nom,
   })
   lien.click()

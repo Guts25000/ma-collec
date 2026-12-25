@@ -6,8 +6,10 @@ import './styles/meuble.css'
 import './styles/ecrans.css'
 import { App } from './App'
 import { policesPretes } from './composants/livre/polices'
+import { dansTauri } from './catalogues/http'
 import { chargerCollection } from './donnees/collection'
 import { enrichirLaCollec } from './donnees/enrichir'
+import { chercherMaj } from './donnees/maj'
 import { demarrerSynchro } from './synchro/moteur'
 
 const racine = createRoot(document.getElementById('racine')!)
@@ -18,6 +20,12 @@ Promise.all([chargerCollection(), Promise.race([policesPretes(), new Promise((su
     racine.render(<App />)
     demarrerSynchro()
     void enrichirLaCollec()
+    setTimeout(() => void chercherMaj(true), 9000)
+    if (!dansTauri && import.meta.env.PROD) {
+      // version web : l'appli s'ouvre même sans Internet, et le navigateur s'engage à garder la collec'
+      void navigator.serviceWorker?.register('./sw.js').catch(() => {})
+      void navigator.storage?.persist?.().catch(() => {})
+    }
   })
   .catch((e: unknown) => {
     // la base ne s'ouvre pas : on le dit clairement plutôt que d'afficher une page blanche

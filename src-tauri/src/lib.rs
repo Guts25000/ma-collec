@@ -27,7 +27,10 @@ pub fn run() {
                     let _ = fenetre.set_focus();
                 }
             }))
-            .plugin(tauri_plugin_window_state::Builder::default().build());
+            .plugin(tauri_plugin_window_state::Builder::default().build())
+            // mises à jour : télécharge la nouvelle version, vérifie sa signature, puis relance l'appli
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init());
     }
 
     appli

@@ -1,20 +1,22 @@
 /** Chercher un titre dans les catalogues et l'ajouter, ou l'ajouter à la main. */
 import { ArrowLeft, Check, Plus, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { chercher, completer, type Resultat } from '../catalogues'
+import { chercher, completer, identifier, type Resultat } from '../catalogues'
 import { annoncer } from '../composants/annonces'
-import { ChoixStatut } from '../composants/champs'
+import { ChoixStatut, depuisJour } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
 import { Defilant } from '../composants/Defilant'
 import { Formulaire } from '../composants/Formulaire'
 import { GrandLivre } from '../composants/livre/GrandLivre'
 import { Page } from '../composants/Page'
 import { Resume } from '../composants/Resume'
+import { ouvrirMenu } from '../composants/menu'
+import { ICONE_STATUT } from '../composants/menus'
 import { teinteFiche } from '../composants/teintes'
 import { Affiche } from '../composants/Vignette'
 import { ajouter, modifier, reglages, supprimer, trouver, trouverSemblable, useCollection, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
-import { NOM_STATUT, NOM_TYPE, nouveauTitre, presentation, TYPES, type Statut, type Titre, type TypeOeuvre } from '../modele'
+import { NOM_TYPE, nomStatut, nouveauTitre, presentation, STATUTS, TYPES, type Statut, type Titre, type TypeOeuvre } from '../modele'
 import { aller, retour } from '../route'
 
 /** gardés en mémoire pour retrouver sa recherche en revenant d'une fiche */
@@ -147,12 +149,16 @@ function Carte({ r }: { r: Resultat }) {
     aller('#/ajouter/apercu')
   }
   return (
-    <div className="vignette resultat">
+    <div className="vignette resultat" onContextMenu={(e) => {
+      if (present) return
+      e.preventDefault()
+      ouvrirMenu(e, STATUTS.map((s) => ({ nom: nomStatut(s, r.type, s === 'fini' || s === 'abandonne'), Icone: ICONE_STATUT[s], faire: () => void ajouterVite(r, s) })), 'Ajouter dans')
+    }}>
       <button className="vignette-bouton" onClick={ouvrir} aria-label={`${r.titre}${r.annee ? `, ${r.annee}` : ''}`}><Affiche t={visuel} /></button>
       {present ? (
-        <span className="rond verre present" title={`Déjà dans ta collec'\u00a0: ${NOM_STATUT[present.statut]}`}><Check aria-hidden="true" /></span>
+        <span className="rond verre present" title={`Déjà dans ta collec'\u00a0: ${nomStatut(present.statut, present.type)}`}><Check aria-hidden="true" /></span>
       ) : (
-        <button className="rond verre" onClick={() => void ajouterVite(r)} aria-label={`Ajouter ${r.titre} à faire`} title="Ajouter à faire"><Plus aria-hidden="true" /></button>
+        <button className="rond verre" onClick={() => void ajouterVite(r)} aria-label={`Ajouter ${r.titre} dans « ${nomStatut('a_faire', r.type)} »`} title={`Ajouter dans « ${nomStatut('a_faire', r.type)} »`}><Plus aria-hidden="true" /></button>
       )}
       <span className="vignette-titre">{r.titre}</span>
       <span className="vignette-info">{[r.annee, r.precision].filter(Boolean).join(', ')}</span>
@@ -161,9 +167,10 @@ function Carte({ r }: { r: Resultat }) {
 }
 
 /** Ajoute tout de suite avec ce qu'on sait, puis complète (résumé français, couleurs…) en arrière-plan. */
-async function enregistrer(r: Resultat, statut: Statut, dejaComplet?: Partial<Titre>): Promise<Titre> {
+async function enregistrer(trouve: Resultat, statut: Statut, dejaComplet?: Partial<Titre>, fini_le?: string | null): Promise<Titre> {
+  const r = await identifier(trouve)
   const cleTmdb = reglages.lire().tmdb_cle ?? null
-  const t = await ajouter({ ...r.infos, ...dejaComplet, type: r.type, titre: dejaComplet?.titre ?? r.titre, statut })
+  const t = await ajouter({ ...r.infos, ...dejaComplet, type: r.type, titre: dejaComplet?.titre ?? r.titre, statut, ...(fini_le === undefined ? {} : { fini_le, commence_le: r.type === 'film' ? fini_le : null }) })
   void (async () => {
     const [infos, couleurs] = await Promise.all([
       dejaComplet ? {} : completer(r, cleTmdb).catch(() => ({})),
@@ -175,9 +182,9 @@ async function enregistrer(r: Resultat, statut: Statut, dejaComplet?: Partial<Ti
   return t
 }
 
-async function ajouterVite(r: Resultat) {
-  const t = await enregistrer(r, 'a_faire')
-  annoncer(`${t.titre} est dans «\u00a0À faire\u00a0».`, { nom: 'Annuler', faire: () => void supprimer(t.id) })
+async function ajouterVite(r: Resultat, statut: Statut = 'a_faire') {
+  const t = await enregistrer(r, statut)
+  annoncer(`${t.titre} est dans «\u00a0${nomStatut(statut, t.type, true)}\u00a0».`, { nom: 'Annuler', faire: () => void supprimer(t.id) })
 }
 
 /** La fiche avant ajout : tu vérifies que c'est le bon, puis tu choisis où le ranger. */
@@ -186,11 +193,14 @@ function Apercu({ r }: { r: Resultat }) {
   const cleTmdb = useReglage('tmdb_cle')
   const [infos, setInfos] = useState<Partial<Titre> | null>(null)
   const [couleurs, setCouleurs] = useState<string[] | null>(null)
+  // un titre fini il y a longtemps ne doit pas atterrir à la date d'aujourd'hui dans le calendrier
+  const [quand, setQuand] = useState(false)
+  const [date, setDate] = useState('')
 
   useEffect(() => {
     boite.current?.showModal()
     const coupure = new AbortController()
-    completer(r, cleTmdb, coupure.signal)
+    identifier(r).then((x) => completer(x, cleTmdb, coupure.signal))
       .catch(() => ({}))
       .then((i) => { if (!coupure.signal.aborted) setInfos(i) })
     if (r.affiche) void couleursDeLAffiche(r.affiche).then((c) => { if (!coupure.signal.aborted) setCouleurs(c) })
@@ -199,10 +209,10 @@ function Apercu({ r }: { r: Resultat }) {
 
   const t = nouveauTitre({ ...r.infos, ...infos, type: r.type, titre: infos?.titre ?? r.titre, couleurs })
 
-  async function ranger(statut: Statut) {
-    const cree = await enregistrer(r, statut, infos ? { ...infos, couleurs } : undefined)
+  async function ranger(statut: Statut, fini_le?: string | null) {
+    const cree = await enregistrer(r, statut, infos ? { ...infos, couleurs } : undefined, fini_le)
     if (statut === 'a_faire') {
-      annoncer(`${cree.titre} est dans «\u00a0À faire\u00a0».`, { nom: 'Voir la fiche', faire: () => aller(`#/fiche/${cree.id}`) })
+      annoncer(`${cree.titre} est dans «\u00a0${nomStatut('a_faire', cree.type)}\u00a0».`, { nom: 'Voir la fiche', faire: () => aller(`#/fiche/${cree.id}`) })
       retour('#/ajouter')
     } else aller(`#/fiche/${cree.id}`, true)
   }
@@ -217,8 +227,17 @@ function Apercu({ r }: { r: Resultat }) {
           <h2>{t.titre}</h2>
           <p className="apercu-info">{presentation(t)}</p>
           {infos === null ? <p className="attente-texte" aria-label="Chargement du résumé"><i /><i /><i /></p> : t.resume && <Resume t={t} court />}
-          <p className="apercu-question">Tu le ranges où&nbsp;?</p>
-          <ChoixStatut nom="Ajouter dans" valeur={null} changer={(s) => void ranger(s)} />
+          <p className="apercu-question">{quand ? `${nomStatut('fini', r.type)} quand\u00a0?` : `Tu ${r.type === 'serie' ? 'la' : 'le'} ranges où\u00a0?`}</p>
+          {quand ? (
+            <div className="puces">
+              <button className="puce" onClick={() => void ranger('fini', new Date().toISOString())}><span>Aujourd'hui</span></button>
+              <button className="puce" onClick={() => void ranger('fini', new Date(Date.now() - 864e5).toISOString())}><span>Hier</span></button>
+              <button className="puce" onClick={() => void ranger('fini', null)}><span>Y a longtemps, je sais plus</span></button>
+              <label className="puce apercu-date"><span>Le</span><input type="date" aria-label="Date de fin" value={date} max={new Date().toLocaleDateString('sv-SE')} onChange={(e) => setDate(e.target.value)} />{date && <button className="rond accent" aria-label="Valider la date" onClick={(e) => { e.preventDefault(); void ranger('fini', depuisJour(date)) }}><Check aria-hidden="true" /></button>}</label>
+            </div>
+          ) : (
+            <ChoixStatut type={r.type} nom="Ajouter dans" valeur={null} changer={(s) => (s === 'fini' ? setQuand(true) : void ranger(s))} />
+          )}
         </div>
       </div>
     </dialog>
@@ -236,7 +255,7 @@ function AjoutALaMain() {
         valider={(s) => void (async () => {
           const couleurs = s.affiche ? await couleursDeLAffiche(s.affiche) : null
           const t = await ajouter({ ...s, couleurs })
-          annoncer(`${t.titre} est dans «\u00a0À faire\u00a0».`)
+          annoncer(`${t.titre} est dans «\u00a0${nomStatut('a_faire', t.type)}\u00a0».`)
           aller(`#/fiche/${t.id}`, true)
         })()}
       />

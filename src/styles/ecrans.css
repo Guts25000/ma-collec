@@ -92,6 +92,12 @@
 .chat { display: block; width: min(250px, 56%); margin: 0 auto; }
 .biblio-vide-planche { display: block; height: 22px; border-radius: 3px; background: linear-gradient(180deg, rgb(255 240 220 / 0.42), transparent 3px, transparent 60%, rgb(0 0 0 / 0.35)), url('../bois/noyer.webp') 0 -80px / 1300px; box-shadow: 0 16px 28px -10px rgb(0 0 0 / 0.55); }
 
+/* ——— installer sur iPhone ——— */
+.astuce { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; text-align: left; font-size: 14.5px; }
+.astuce img { width: 52px; height: 52px; border-radius: 12px; }
+.astuce p { margin-top: 3px; font-size: 14px; }
+.astuce p svg.lucide { display: inline; width: 16px; height: 16px; vertical-align: -3px; color: var(--accent); }
+
 /* ——— une bibliothèque ——— */
 .bibliotheque { --gap: 26px; }
 .biblio-recherche { width: clamp(150px, 17vw, 232px); }
@@ -124,7 +130,7 @@
 .resultat > .rond.present { background: var(--ok); }
 
 /* ——— les écrans d'ambiance : ils prennent la couleur de l'œuvre ——— */
-.fiche, .apercu, .tirage {
+.fiche, .apercu, .tirage, .ecran-fiche .barre-cote, .ecran-fiche .barre-bas, .ecran-tirage .barre-cote {
   color-scheme: dark;
   --encre: #fff; --doux: rgb(255 255 255 / 0.68); --pale: rgb(255 255 255 / 0.46); --trait: rgb(255 255 255 / 0.13);
   --fond: color-mix(in oklab, var(--teinte) 62%, #08080a); --fond-2: color-mix(in oklab, var(--teinte) 70%, #101014);
@@ -133,6 +139,8 @@
   --erreur: #ff8078; --ok: #30d158; --accent: #fff; --accent-encre: #121216;
   color: var(--encre);
 }
+.ecran-fiche .barre-cote, .ecran-tirage .barre-cote, .ecran-fiche .barre-bas { background: rgb(24 24 28 / 0.6); --fond-2: #1a1a1d; }
+.ecran-fiche .barre-cote li svg, .ecran-tirage .barre-cote li svg { color: var(--type, #fff); }
 .fiche { position: relative; min-height: 100%; background: var(--fond); margin-left: calc(var(--cote-l) * -1); padding-left: var(--cote-l); isolation: isolate; transition: background 0.4s; }
 .fiche > *:not(.fiche-fond) { margin-inline: auto; max-width: 1360px; padding-inline: var(--marge); }
 .fiche .page-barre { margin-bottom: 0; max-width: none !important; }
@@ -232,6 +240,11 @@
 .apercu .statuts { width: 100%; }
 .apercu .statuts button { color: #fff; min-height: 40px; }
 .apercu .statuts button:hover { background: rgb(255 255 255 / 0.18); }
+.apercu .puce { background: rgb(255 255 255 / 0.16); }
+.apercu .puce:hover { background: rgb(255 255 255 / 0.28); }
+.apercu-date { padding-right: 4px; gap: 8px; }
+.apercu-date input:not([type='radio']) { position: static; opacity: 1; width: 142px; min-height: 28px; padding: 0 8px; border-radius: 99px; color: #fff; }
+.apercu-date .rond { width: 26px; height: 26px; }
 .fermer { position: absolute !important; top: 16px; right: 16px; z-index: 3; }
 
 /* ——— « Je sais pas quoi lancer » ——— */
@@ -303,7 +316,7 @@
 .profil-banniere img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .profil-banniere::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgb(0 0 0 / 0.35)); pointer-events: none; }
 .profil-banniere .rond { position: absolute; right: 16px; top: 16px; z-index: 1; }
-.profil-photo { position: relative; margin: -46px 0 22px 26px; border-radius: 50%; box-shadow: 0 0 0 5px var(--carte), 0 10px 26px rgb(0 0 0 / 0.35); }
+.profil-photo { position: relative; align-self: start; width: 112px; height: 112px; margin: -46px 0 22px 26px; border-radius: 50%; box-shadow: 0 0 0 5px var(--carte), 0 10px 26px rgb(0 0 0 / 0.35); }
 [data-theme='sombre'] .profil-photo { box-shadow: 0 0 0 5px #1b1b1e, 0 10px 26px rgb(0 0 0 / 0.35); }
 .profil-photo > span:last-child { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / 0.45); color: #fff; opacity: 0; transition: opacity 0.2s; }
 .profil-photo:hover > span:last-child, .profil-photo:focus-visible > span:last-child { opacity: 1; }

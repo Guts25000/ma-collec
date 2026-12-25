@@ -16,7 +16,7 @@ import { teinteFiche } from '../composants/teintes'
 import { completerSansBruit, modifier, reglages, useCollection, useEtageres } from '../donnees/collection'
 import { useAffiche, useLogo } from '../donnees/images'
 import { raconter } from '../activite'
-import { estAuBout, PLATEFORMES, presentation, type Statut, type Titre } from '../modele'
+import { estAuBout, nomStatut, PLATEFORMES, presentation, type Statut, type Titre } from '../modele'
 import { retour } from '../route'
 
 export function Fiche({ id }: { id: string }) {
@@ -50,26 +50,27 @@ export function Fiche({ id }: { id: string }) {
 }
 
 /** À la première ouverture, on va chercher les acteurs, le logo et la grande image. */
-function useHabillage(t: Titre): boolean {
-  const [charge, setCharge] = useState(t.distribution === null)
+function useHabillage(t: Titre): { etat: 'charge' | 'rate' | 'fini'; reessayer: () => void } {
+  const [etat, setEtat] = useState<'charge' | 'rate'>('charge')
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     if (t.distribution !== null) return
     const coupure = new AbortController()
-    setCharge(true)
+    setEtat('charge')
     habiller(t, reglages.lire().tmdb_cle ?? null, coupure.signal)
       .then((h) => completerSansBruit(t.id, h))
       .catch(() => {})
-      .finally(() => { if (!coupure.signal.aborted) setCharge(false) })
+      .finally(() => { if (!coupure.signal.aborted) setEtat('rate') }) // si tout va bien, la distribution est remplie
     return () => coupure.abort()
-  }, [t.id])
-  return charge && t.distribution === null
+  }, [t.id, essai])
+  return { etat: t.distribution !== null ? 'fini' : etat, reessayer: () => setEssai((n) => n + 1) }
 }
 
 function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => void }) {
   const changer = (c: Partial<Titre>) => void modifier(t.id, c)
   const zoneNote = useRef<HTMLElement>(null)
   const etageres = useEtageres(t.type)
-  const charge = useHabillage(t)
+  const { etat, reessayer } = useHabillage(t)
   const logo = useLogo(t.logo)
   const affiche = useAffiche(t.affiche)
   const petit = useEtroit()
@@ -107,14 +108,14 @@ function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => voi
           {t.titre_original && t.titre_original !== t.titre && <p className="fiche-original" lang="en">{t.titre_original}</p>}
           <p className="fiche-presentation">{presentation(t)}</p>
           {t.genres.length > 0 && <ul className="fiche-genres" aria-label="Genres">{t.genres.map((g) => <li key={g}>{g}</li>)}</ul>}
-          <ChoixStatut valeur={t.statut} changer={changerStatut} />
+          <ChoixStatut type={t.type} valeur={t.statut} changer={changerStatut} />
         </div>
       </div>
 
       <div className="fiche-corps">
         <div className="fiche-large">
           {t.resume && <section className="bloc-resume"><h2>Résumé</h2><Resume t={t} /></section>}
-          <Distribution t={t} charge={charge} />
+          <Distribution t={t} etat={etat} reessayer={reessayer} />
           <section className="bloc-avis">
             <h2><label htmlFor="fiche-avis">Ton avis</label></h2>
             <Avis key={t.id} valeur={t.avis} enregistrer={(avis) => changer({ avis })} />
@@ -131,7 +132,7 @@ function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => voi
             <section className="carte bloc-avance">
               <h3>Où t'en es</h3>
               <ChoixProgression t={t} changer={changer} />
-              {t.statut === 'en_cours' && estAuBout(t) && <p className="proposition">T'es arrivé au bout. <button className="bouton fort" onClick={() => changerStatut('fini')}>Ranger dans les finis</button></p>}
+              {t.statut === 'en_cours' && estAuBout(t) && <p className="proposition">T'es arrivé au bout. <button className="bouton fort" onClick={() => changerStatut('fini')}>Ranger dans «&nbsp;{nomStatut('fini', t.type, true)}&nbsp;»</button></p>}
             </section>
           )}
 

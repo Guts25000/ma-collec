@@ -19,13 +19,21 @@ export class ErreurReseau extends Error {
   }
 }
 
+/** S'arrête dès que l'un des deux s'arrête (AbortSignal.any n'existe pas sur les vieux iPhone). */
+function lePremier(a: AbortSignal, b: AbortSignal): AbortSignal {
+  if (AbortSignal.any) return AbortSignal.any([a, b])
+  const c = new AbortController()
+  for (const s of [a, b]) if (s.aborted) c.abort(s.reason); else s.addEventListener('abort', () => c.abort(s.reason), { once: true })
+  return c.signal
+}
+
 type Options = { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal; delai?: number }
 
 export async function requete(url: string, options: Options = {}): Promise<Response> {
   const { delai = 15000, signal, ...init } = options
   // on coupe la requête si l'écran a changé, ou si le site met trop de temps
   const fin = AbortSignal.timeout(delai)
-  const coupure = signal ? AbortSignal.any([signal, fin]) : fin
+  const coupure = signal ? lePremier(signal, fin) : fin
   try {
     if (PAR_LA_FENETRE.test(url)) return await fetch(url, { ...init, signal: coupure })
     if (dansTauri) {

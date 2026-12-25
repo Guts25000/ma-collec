@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import paquet from './package.json' with { type: 'json' }
 
 /**
  * Petit relais utilisé UNIQUEMENT avec `npm run dev` dans un navigateur.
@@ -44,6 +45,7 @@ function relaisDev(): Plugin {
 export default defineConfig({
   plugins: [react(), relaisDev()],
   clearScreen: false,
+  define: { __VERSION__: JSON.stringify(paquet.version) },
   // chemins relatifs : la version web marche aussi dans un sous-dossier
   base: './',
   server: { port: 1420, strictPort: true, host: process.env.TAURI_DEV_HOST || false },

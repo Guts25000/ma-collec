@@ -32,7 +32,6 @@ export function GrandLivre({ t, hauteur }: { t: Visuel & Partial<Pick<Titre, 're
     >
       <span className="grand-ombre" />
       <span className="grand-volume">
-        <span className="gf avant"><Couverture t={t} affiche={affiche} grande={t.affiche?.startsWith('data:') ? null : t.affiche} /></span>
         <span className="gf arriere">
           <span className="quatrieme">
             <b>{t.titre}</b>
@@ -40,10 +39,11 @@ export function GrandLivre({ t, hauteur }: { t: Visuel & Partial<Pick<Titre, 're
             <i aria-hidden="true" />
           </span>
         </span>
-        <span className="gf gauche"><Dos t={t} echelle={echelle} affiche={affiche} logo={logo} /></span>
         <span className="gf droite" />
         <span className="gf dessus" />
         <span className="gf dessous" />
+        <span className="gf gauche"><Dos t={t} echelle={echelle} affiche={affiche} logo={logo} /></span>
+        <span className="gf avant"><Couverture t={t} affiche={affiche} grande={t.affiche?.startsWith('data:') ? null : t.affiche} /></span>
       </span>
     </div>
   )

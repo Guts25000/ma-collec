@@ -2,14 +2,18 @@
 import { simplifier, type Titre, type TypeOeuvre } from '../modele'
 import { chercherAnilist } from './anilist'
 import { classer, type Resultat } from './commun'
-import { chercherSteam, genresSteam } from './steam'
+import { dansTauri } from './http'
+import { chercherSteam, genresSteam, jaquetteSteam } from './steam'
 import { chercherTmdb, detailsTmdb } from './tmdb'
 import { chercherTvmaze, saisonsTvmaze } from './tvmaze'
-import { chercherWikipedia, detailsWikipedia, versionFrancaise } from './wikipedia'
+import { chercherWikipedia, detailsWikipedia, numeroSteam, versionFrancaise } from './wikipedia'
 
 export type { Resultat } from './commun'
 
 const memoire = new Map<string, Resultat[]>()
+
+/** Steam ne répond qu'aux applis installées, pas aux pages web (l'iPhone). */
+const steamRepond = dansTauri || import.meta.env.DEV
 
 export async function chercher(type: TypeOeuvre, recherche: string, cleTmdb: string | null, signal?: AbortSignal): Promise<Resultat[]> {
   const cle = `${type}|${cleTmdb ? 'tmdb' : ''}|${simplifier(recherche)}`
@@ -31,6 +35,7 @@ async function chercherSansMemoire(type: TypeOeuvre, q: string, cleTmdb: string 
     case 'anime':
       return chercherAnilist(type, q, signal)
     case 'jeu': {
+      if (!steamRepond) return chercherWikipedia('jeu', q, signal)
       // Steam pour les jeux PC, Wikipédia pour les exclusivités console (Zelda, Mario…)
       const [steam, wiki] = await Promise.allSettled([chercherSteam(q, signal), chercherWikipedia('jeu', q, signal)])
       if (steam.status === 'rejected' && wiki.status === 'rejected') throw steam.reason
@@ -42,14 +47,35 @@ async function chercherSansMemoire(type: TypeOeuvre, q: string, cleTmdb: string 
   }
 }
 
+const identifies = new Map<string, Promise<Resultat>>()
+
+/**
+ * Sur iPhone, les jeux viennent de Wikipédia. Avant d'en ajouter un, on cherche son numéro Steam : il porte alors
+ * le même identifiant que depuis le PC (pas de doublon à la synchro), avec son vrai logo et sa grande image.
+ */
+export function identifier(r: Resultat): Promise<Resultat> {
+  if (steamRepond || r.type !== 'jeu' || !r.wikidata || r.infos.source_api !== 'wikipedia') return Promise.resolve(r)
+  let p = identifies.get(r.cle)
+  if (!p) {
+    p = numeroSteam(r.wikidata).then((numero) => numero
+      ? { ...r, page: r.infos.id_api!, infos: { ...r.infos, source_api: 'steam', id_api: numero, lien: `https://store.steampowered.com/app/${numero}` } }
+      : r, () => r)
+    identifies.set(r.cle, p)
+  }
+  return p
+}
+
 /** Complète un résultat avant de l'enregistrer : résumé en français, durée, saisons, genres… */
 export async function completer(r: Resultat, cleTmdb: string | null, signal?: AbortSignal): Promise<Partial<Titre>> {
   const id = r.infos.id_api!
   switch (r.infos.source_api) {
     case 'wikipedia':
       return detailsWikipedia(id, signal)
-    case 'steam':
-      return genresSteam(id, signal)
+    case 'steam': {
+      if (!r.page) return genresSteam(id, signal)
+      const [infos, affiche] = await Promise.all([detailsWikipedia(r.page, signal), jaquetteSteam(id, signal)])
+      return { ...infos, ...(affiche ? { affiche } : {}) }
+    }
     case 'tmdb':
       return cleTmdb ? detailsTmdb(cleTmdb, r.type as 'film' | 'serie', id, signal) : {}
     case 'tvmaze': {

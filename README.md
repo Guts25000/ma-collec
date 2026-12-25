@@ -1,6 +1,15 @@
 # Ma Collec'
 
-Une étagère pour tes films, séries, jeux, mangas et animés. Appli pour Windows, Ubuntu et Android.
+Tes films, séries, jeux, mangas et animés, rangés sur de belles étagères. Appli pour Windows et Ubuntu, et version web à installer sur iPhone : <https://guts25000.github.io/ma-collec/>
+
+## Ce qu'on peut faire
+
+- **Une bibliothèque par type**, avec ses étagères à nommer, à trier et à ranger soi-même en glissant les livres. Au survol, le livre sort et pivote pour montrer sa couverture.
+- **Tout personnaliser** : le bois et la lumière du meuble, les objets déco, la couleur et l'écriture d'une tranche, l'image de chaque œuvre.
+- **Une fiche complète** : résumé, personnages, acteurs et voix françaises, note, avis, progression, dates.
+- **Un calendrier** de ce qui a été commencé et fini, avec les prochaines sorties.
+- **Un compte** : pseudo, photo, top 5, chiffres et activité récente.
+- Synchro entre appareils (facultative), sauvegarde dans un fichier, mises à jour en un clic.
 
 ## Comment c'est fait
 
@@ -9,14 +18,18 @@ L'appli a deux moitiés :
 - **l'interface**, en TypeScript avec React (dossier `src/`) : c'est une page web ;
 - **la coque**, en Rust avec Tauri (dossier `src-tauri/`) : elle ouvre la fenêtre, tient la base SQLite et envoie les requêtes Internet. C'est elle qui transforme la page web en vraie appli.
 
+Sur iPhone il n'y a pas de coque : la page tourne dans Safari, et la base est IndexedDB (celle du navigateur).
+
 | Dossier | Ce qu'il y a dedans |
 | --- | --- |
 | `src/modele.ts` | à quoi ressemble un titre, et les règles (passer à l'épisode suivant…) |
-| `src/ecrans/` | un fichier par écran : Accueil, Collec, Ajouter, Fiche, Tirage, Réglages |
-| `src/composants/` | les morceaux réutilisés : tranches, boîtier 3D, note, statut… |
+| `src/rangement.ts` | les étagères et la place de chaque livre |
+| `src/ecrans/` | un fichier par écran : Accueil, Bibliotheque, Fiche, Calendrier, Compte… |
+| `src/composants/` | les morceaux réutilisés : `Meuble`, `Objets` (la déco), menus, fenêtres… |
+| `src/composants/livre/` | le livre : ses mesures, sa tranche, ses écritures, sa version en grand |
 | `src/catalogues/` | un fichier par source : Wikipédia, TVmaze, Steam, AniList, TMDB |
 | `src/donnees/` | la collec' en mémoire et dans la base |
-| `src/synchro/` | l'échange PC ↔ téléphone avec Supabase |
+| `src/synchro/` | l'échange entre appareils avec Supabase |
 | `src/styles/` | l'apparence (CSS) |
 | `src-tauri/migrations/` | la création des tables SQLite |
 | `src-tauri/capabilities/` | la liste de ce que l'interface a le droit de faire (sites autorisés, etc.) |
@@ -25,14 +38,16 @@ L'appli a deux moitiés :
 
 Le trajet d'un changement : tu cliques → `donnees/collection.ts` met l'écran à jour, écrit dans SQLite, puis prévient `synchro/moteur.ts`, qui envoie le changement 2 secondes plus tard.
 
+**Comment un livre garde sa place.** Chaque livre a un `rang` : un petit texte (« a0 », « a1 »…) qu'on trie par ordre alphabétique. Pour poser un livre entre « a0 » et « a1 », on lui donne « a0V ». Un seul livre change, donc deux appareils peuvent ranger en même temps sans se marcher dessus.
+
 ## D'où viennent les infos
 
 | Type | Sans rien faire | Avec une clé TMDB (Réglages) |
 | --- | --- | --- |
-| Films | Wikipédia | TMDB |
+| Films | Wikipédia (affiche, résumé, acteurs, VF) | TMDB, avec logos et grandes images |
 | Séries | TVmaze, résumé de Wikipédia | TMDB |
-| Jeux | Steam, et Wikipédia pour les exclusivités console | pareil |
-| Mangas, animés | AniList, résumé de Wikipédia | pareil |
+| Jeux | Steam, et Wikipédia pour les personnages et les exclusivités console | pareil |
+| Mangas, animés | AniList, autres couvertures de MyAnimeList, résumé de Wikipédia | pareil |
 
 ## Activer la synchro
 
@@ -58,25 +73,37 @@ npm run dev          # ou juste l'interface, dans un navigateur : http://localho
 npm test             # les tests automatiques
 ```
 
-## Fabriquer les applis
+À chaque envoi sur GitHub, deux tâches se lancent toutes seules (`.github/workflows/`) : « Vérifier » lance les tests, « Version web » met en ligne la version iPhone.
 
-```sh
-npm run tauri build                                    # l'installeur du système où tu es
-npm run tauri android build -- --apk --target aarch64  # l'appli Android (il faut Android Studio)
+## Sortir une nouvelle version
+
+1. Augmente `version` dans `package.json`, `src-tauri/tauri.conf.json` et `src-tauri/Cargo.toml`.
+2. Fabrique les installeurs avec la clé de signature (le fichier `ma-collec.key`, à garder pour toi) :
+   ```sh
+   export TAURI_SIGNING_PRIVATE_KEY="$(cat ma-collec.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+   npm run tauri build    # l'installeur du système où tu es, et sa signature (.sig)
+   ```
+3. Sur GitHub, « Releases » → « Draft a new release » : dépose les installeurs et le fichier `latest.json`, puis « Publish release ». Les applis déjà installées proposeront la mise à jour.
+
+`latest.json` dit aux applis quelle est la dernière version :
+
+```json
+{
+  "version": "2.1.0",
+  "notes": "Ce qui change.",
+  "platforms": {
+    "windows-x86_64": { "signature": "le contenu du fichier .exe.sig", "url": "https://github.com/Guts25000/ma-collec/releases/download/v2.1.0/ma-collec-windows.exe" },
+    "linux-x86_64": { "signature": "le contenu du fichier .deb.sig", "url": "https://github.com/Guts25000/ma-collec/releases/download/v2.1.0/ma-collec-ubuntu.deb" }
+  }
+}
 ```
 
-Avant une nouvelle version, augmente le numéro `version` dans `src-tauri/tauri.conf.json`.
-
-**La clé de signature Android** : `src-tauri/gen/android/ma-collec.jks` et `keystore.properties`. Garde-les bien : sans eux, tu ne pourras plus mettre l'appli à jour sur ton téléphone sans la désinstaller. Ne les publie jamais (Git les ignore déjà).
+La clé ne doit jamais aller sur GitHub (Git l'ignore déjà). Si tu la perds, les applis installées refuseront les mises à jour, et il faudra réinstaller à la main.
 
 ## Où sont mes données ?
 
 - Windows : `%APPDATA%\fr.lucas.macollec\macollec.db`
 - Ubuntu : `~/.config/fr.lucas.macollec/macollec.db`
-- Android : dans l'espace privé de l'appli
+- iPhone : dans la mémoire de l'appli installée sur l'écran d'accueil (la supprimer efface tout : active la synchro ou fais une sauvegarde)
 
 Pour en garder une copie : Réglages → Sauvegarde → Exporter.
-
-## Idées pour la V2
-
-Statistiques, étagères personnalisées, rappel des sorties, mode hors ligne avec les affiches enregistrées.

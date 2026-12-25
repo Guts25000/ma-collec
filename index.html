@@ -2,10 +2,18 @@
 <html lang="fr" data-theme="sombre">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b323c" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0d0d0f" />
+    <meta name="color-scheme" content="dark light" />
     <title>Ma Collec'</title>
-    <link rel="icon" href="./icone.svg" />
+    <link rel="icon" href="./icone.png" />
+    <!-- sur iPhone : « Sur l'écran d'accueil » en fait une vraie appli, en plein écran -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icone-iphone.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Ma Collec'" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>html { background: #0d0d0f }</style>
   </head>
   <body>
     <div id="racine"></div>

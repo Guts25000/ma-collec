@@ -3,6 +3,7 @@ import { CalendarClock, Dices, Plus, Search } from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
 import { cleJour } from '../activite'
 import { annoncer } from '../composants/annonces'
+import { AstuceIphone } from '../composants/AstuceIphone'
 import { Jauge } from '../composants/champs'
 import { Chat } from '../composants/Chat'
 import { Defilant } from '../composants/Defilant'
@@ -16,7 +17,7 @@ import { Vignette } from '../composants/Vignette'
 import { useAVenir } from '../donnees/avenir'
 import { modifier, useCollection, useEtageres, useProfil } from '../donnees/collection'
 import { useAffiche, useLogo } from '../donnees/images'
-import { avancer, episodesDeLaSaison, estAuBout, progressionCourte, TYPES, type Titre } from '../modele'
+import { avancer, episodesDeLaSaison, estAuBout, nomStatut, progressionCourte, TYPES, type Titre } from '../modele'
 
 const recents = (champ: 'modifie_le' | 'ajoute_le' | 'fini_le') => (a: Titre, b: Titre) => (b[champ] ?? '').localeCompare(a[champ] ?? '')
 
@@ -36,6 +37,7 @@ export function Accueil() {
   return (
     <Page titre={salut} className="accueil" sousTitre={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}
       actions={<a className="bouton" href="#/ajouter"><Search aria-hidden="true" /> Ajouter un titre</a>}>
+      <AstuceIphone />
       {enCours.length > 0 && (
         <section>
           <h2>Reprendre</h2>
@@ -101,7 +103,7 @@ function Reprise({ t }: { t: Titre }) {
   async function plusUn() {
     const suite = avancer(t)
     await modifier(t.id, suite)
-    if (estAuBout({ ...t, ...suite })) annoncer(`${t.titre}\u00a0: c'était le dernier\u00a0!`, { nom: 'Ranger dans les finis', faire: () => void modifier(t.id, { statut: 'fini' }) })
+    if (estAuBout({ ...t, ...suite })) annoncer(`${t.titre}\u00a0: c'était le dernier\u00a0!`, { nom: `Ranger dans «\u00a0${nomStatut('fini', t.type, true)}\u00a0»`, faire: () => void modifier(t.id, { statut: 'fini' }) })
   }
 
   return (
@@ -138,6 +140,8 @@ function Bienvenue() {
       <h1>Ta bibliothèque t'attend</h1>
       <p className="doux">Cherche un film, une série, un jeu, un manga ou un animé. L'affiche, les acteurs et le résumé arrivent tout seuls.</p>
       <a className="bouton fort grand" href="#/ajouter"><Search aria-hidden="true" /> Chercher un premier titre</a>
+      <p className="petit-texte">Déjà une collec' sur un autre appareil&nbsp;? <a className="lien" href="#/reglages">Relie les deux</a></p>
+      <AstuceIphone />
     </div>
   )
 }

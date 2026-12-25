@@ -107,14 +107,15 @@ describe('rangement des étagères', () => {
   it('range tout seul selon le statut, ou à la main sur une étagère créée', () => {
     const perso = { id: 'e1', sorte: 'etagere' as const, donnees: { type: 'film', nom: 'Coups de cœur', rang: 'a0V' }, modifie_le: '2026-12-01T00:00:00.000Z', supprime: false }
     const etageres = etageresDe('film', [perso])
-    expect(etageres.map((e) => e.nom)).toEqual(['En cours', 'Coups de cœur', 'À faire', 'Finis', 'Abandonnés'])
+    expect(etageres.map((e) => e.nom)).toEqual(['En cours', 'Coups de cœur', 'À voir', 'Vus', 'Abandonnés'])
     const c = contenuDesEtageres(etageres, [film('A'), film('B', { statut: 'fini' }), film('C', { statut: 'fini', etagere: 'e1' }), film('D', { etagere: 'disparue' })])
     expect(c.get('e1')!.map((t) => t.titre)).toEqual(['C'])
     expect(c.get(idEtagereDeStatut('film', 'fini'))!.map((t) => t.titre)).toEqual(['B'])
     expect(c.get(idEtagereDeStatut('film', 'a_faire'))!.map((t) => t.titre).sort()).toEqual(['A', 'D'])
   })
   it('accorde les étagères des séries', () => {
-    expect(etageresDe('serie', []).map((e) => e.nom)).toEqual(['En cours', 'À faire', 'Finies', 'Abandonnées'])
+    expect(etageresDe('serie', []).map((e) => e.nom)).toEqual(['En cours', 'À voir', 'Finies', 'Abandonnées'])
+    expect(etageresDe('manga', []).map((e) => e.nom)).toEqual(['En cours', 'À lire', 'Finis', 'Abandonnés'])
   })
   it('ne change que le livre posé quand les voisins ont déjà une place', () => {
     const voisins = [{ id: 'a', rang: 'a0' }, { id: 'b', rang: 'a1' }]
@@ -178,6 +179,7 @@ describe('acteurs et personnages', () => {
   it('lit les voix d’un jeu, en anglais et en français', () => {
     expect(lireRolesEntreParentheses('The story follows Nora (voiced by Ann Smith) and her father Max (John Doe). It uses the Engine (PS5).').map((r) => [r.role.personnage, r.role.acteur, r.sur])).toEqual([['Nora', 'Ann Smith', true], ['Max', 'John Doe', false]])
     expect(lireDistributionJeu('=== Distribution ===\nHenry : Rich Exemple\nDelilah : Cissy Exemple\n')).toMatchObject([{ personnage: 'Henry', acteur: 'Rich Exemple' }, { personnage: 'Delilah' }])
+    expect(lireDistributionJeu('== Doublage ==\n* Zelda (VO : Yu Exemple ; VF : Adèle Exemple)\n* Rhoam, roi du pays (VO : Hiro Exemple)\n')).toMatchObject([{ personnage: 'Zelda', acteur: 'Yu Exemple', vf: 'Adèle Exemple' }, { personnage: 'Rhoam', acteur: 'Hiro Exemple' }])
   })
   it('garde les initiales dans les noms', () => {
     expect(nomDuPersonnage('Peter B. Parker, le mentor')).toBe('Peter B. Parker')
