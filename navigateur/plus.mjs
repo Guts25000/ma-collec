@@ -26,8 +26,8 @@ await essayer('les récompenses', async () => {
   const dores = Math.floor(notes / 10); ok('dorés pour les notes', dores < 1 || (await page.locator('.presentoir-dore .pastille').textContent()) === String(dores), notes)
   const n0 = parseInt(await page.locator('.presentoir-texte b').textContent()); await photo('boosters')
   await aller(page, '#/'); await page.evaluate(async () => { const c = await import('/src/donnees/collection.ts'); const t = c.tousLesTitres().find((x) => x.statut === 'en_cours'); await c.modifier(t.id, { statut: 'fini' }) })
-  await page.locator('.gagne').waitFor(); await dodo(500); ok('« +1 booster »', /\+1 booster/.test(await page.locator('.gagne').textContent())); await photo('gagne')
-  await clic(page.locator('.gagne')); await dodo(900); const n1 = parseInt(await page.locator('.presentoir-texte b').textContent()); ok('un de plus', n1 >= n0 + 1, [n0, n1])
+  await page.locator('.gagne:not(.trophee-gagne)').waitFor(); await dodo(500); ok('« +1 booster »', /\+1 booster/.test(await page.locator('.gagne:not(.trophee-gagne)').textContent())); await photo('gagne')
+  await clic(page.locator('.gagne:not(.trophee-gagne)')); await dodo(900); const n1 = parseInt(await page.locator('.presentoir-texte b').textContent()); ok('un de plus', n1 >= n0 + 1, [n0, n1])
   if (dores) { await clic(page.locator('.presentoir-dore')); await page.locator('.a-dechirer').waitFor(); ok('doré offert ouvert, rien payé', (await compteur()).doresPris === 1 && (await compteur()).depense === 0); await dodo(600); await clic(page.getByRole('button', { name: 'Passer' })); await dodo(500); await clic(page.locator('.ouverture-boutons .rond').last()); await dodo(400) }
 })
 await essayer('les sets', async () => {
@@ -61,7 +61,7 @@ await essayer('ça devrait te plaire', async () => {
   await aller(page, '#/catalogue/film', 900); await page.selectOption('#catalogue-tri', 'pourtoi'); await dodo(900); ok('tri « Pour toi »', /aimé|saga/.test(await page.locator('.case .vignette-info').first().textContent())); await photo('tri-pour-toi'); await page.selectOption('#catalogue-tri', 'connus')
 })
 await essayer('plus ou moins', async () => {
-  await aller(page, '#/boosters', 900); await clic(page.locator('.gain-jeu')); const avant = await compteur()
+  await aller(page, '#/boosters', 900); await clic(page.locator('.gain-jeu:not(.gain-combat)')); const avant = await compteur()
   for (let i = 0; i < 6; i++) {
     await page.waitForFunction(() => document.querySelector('.duel-affiches button:not([disabled])'), null, { timeout: 30000 }); await dodo(500); if (!i) await photo('duel')
     // on lit la bonne réponse dans le catalogue, comme un joueur qui la connaît

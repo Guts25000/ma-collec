@@ -24,7 +24,13 @@ jobs:
           node-version: 24
       - run: cd code && npm ci && (npx vite --port 1420 > ../vite.log 2>&1 &) && sleep 4
       - run: npm init -y > /dev/null && npm i playwright && npx playwright install --with-deps webkit
-      - run: cd navigateur && MOTEUR=webkit node multi.mjs
+      - run: cd navigateur && MOTEUR=webkit node suivi.mjs
+        timeout-minutes: 8
+      - if: always()
+        run: cd navigateur && MOTEUR=webkit node suivi.mjs tel
+        timeout-minutes: 8
+      - if: always()
+        run: cd navigateur && MOTEUR=webkit node multi.mjs
         timeout-minutes: 8
       - if: always()
         run: cd navigateur && MOTEUR=webkit node multi.mjs tel
