@@ -108,6 +108,10 @@ try {
   await aller('#/combat', 2500); await a.page.getByRole('button', { name: 'Meilleure équipe' }).click(); await pause(900); await a.photo('photos/17-combat.png'); await a.page.getByRole('button', { name: 'Combattre' }).click()
   for (let i = 0; i < 5; i++) { await a.attendre("return !!document.querySelector('.ma-main.a-toi button:not(:disabled)')"); await pause(500); await a.page.locator('.ma-main button').first().click({ force: true }); await a.attendre("return !!document.querySelector('.table.choc')"); if (i === 1) await a.photo('photos/17-choc.png'); await pause(600) }
   await a.page.locator('.arene-fin').waitFor(); await pause(600); await a.photo('photos/17-fin.png'); ok('un combat jusqu’au bout', true); await a.page.locator('.arene-fin button').click(); await pause(500)
+  // la 4.0 : la pièce en 3D
+  await aller('#/piece', 500); await a.page.locator('.piece canvas.prete').waitFor({ timeout: 60000 }); await pause(9000); await a.photo('photos/18-piece.png'); ok('la pièce en 3D', true)
+  await a.page.locator('.piece-lieux button', { hasText: 'Films' }).click(); await pause(6000); await a.photo('photos/18-films.png'); ok('devant les films', await a.js("return document.querySelector('.piece-lieux [aria-current]').textContent") === 'Films')
+  await a.page.locator('.piece-sortir').click(); await pause(1500); ok('sorti de la pièce', await a.js("return !document.querySelector('.piece')"))
   await aller('#/compte', 4000); ok('les trophées', await a.js("return document.querySelectorAll('.trophees li').length") === 8)
   await a.fermer(); await pause(2500)
   a = await lancer(); await a.attendre("return !!document.querySelector('.appli')"); await pause(1500); await a.js("location.hash = '#/biblio/film'; dispatchEvent(new PopStateEvent('popstate'))"); await pause(2500)

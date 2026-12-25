@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs'; mkdirSync('img/s', { recursive: true })
 const tel = process.argv[2] === 'tel', p = tel ? '6t' : '6p'
 const { nav, page } = await ouvrir({ tel }); page.setDefaultTimeout(20000)
 const erreurs = []; page.on('pageerror', (e) => erreurs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && /same key|React|Warning/.test(m.text())) erreurs.push(m.text().slice(0, 160)) })
-await charger(page); await page.evaluate(async () => { await (await import('/src/donnees/collection.ts')).changerReglage('nouveautes', '3.3') })
+await charger(page); await page.evaluate(async () => { await (await import('/src/donnees/collection.ts')).changerReglage('nouveautes', '4') })
 let bons = 0; const rates = []
 const ok = (n, v, plus = '') => { if (v) bons++; else { rates.push(n); console.log('  ✗', n, plus) } }
 const essayer = async (n, f) => { try { await f() } catch (e) { rates.push(n); console.log('  ✗✗', n, String(e.message ?? e).split('\n').slice(0, 3).join(' | ')); await page.screenshot({ path: `img/s/${p}-rate-${rates.length}.png` }) } }
