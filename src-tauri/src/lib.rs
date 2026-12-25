@@ -7,7 +7,14 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 pub fn run() {
     // Chaque migration n'est lancée qu'une fois. Pour ajouter quelque chose plus tard :
     // on ajoute une migration à la suite, on ne modifie jamais les anciennes.
-    let migration = |version, description, sql| Migration { version, description, sql, kind: MigrationKind::Up };
+    // La base refuse de s'ouvrir si une ancienne migration a changé, même d'un caractère invisible. Or Git
+    // écrit les fins de ligne autrement sur Windows : on les remet toujours pareil, où que l'appli soit fabriquée.
+    let migration = |version, description, texte: &str| Migration {
+        version,
+        description,
+        sql: Box::leak(texte.replace("\r\n", "\n").into_boxed_str()),
+        kind: MigrationKind::Up,
+    };
     let migrations = vec![
         migration(1, "tables de départ", include_str!("../migrations/1_depart.sql")),
         migration(2, "étagères, profil et images", include_str!("../migrations/2_etageres.sql")),

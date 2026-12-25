@@ -96,6 +96,8 @@ export function Couverture({ t, affiche, grande }: { t: Visuel; affiche: string 
   return <span className="couverture sans-image"><Compose t={t} /></span>
 }
 function Compose({ t }: { t: Visuel }) {
+  const logo = useLogo(t.logo ?? null)
+  if (logo) return <span className="couverture-logo"><img src={logo.src} alt="" draggable={false} /></span>
   const { police, lignes } = composer({ ...t, titre: t.titre }, 100, 60)
   return <span className="couverture-titre" style={{ fontFamily: `"${police.famille}"`, fontWeight: police.graisse }}>{lignes.map((l) => <span key={l.texte} className={l.petite ? 'petite' : ''}>{l.texte}</span>)}</span>
 }

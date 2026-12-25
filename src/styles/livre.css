@@ -61,6 +61,8 @@
 .sans-image { background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--fond-dos) 70%, #fff), var(--fond-dos) 55%, color-mix(in srgb, var(--fond-dos) 72%, #000)); display: grid; place-items: center; }
 .couverture-titre { display: grid; gap: 0.3em; padding: 10%; text-align: center; font-size: calc(var(--p) * 0.135); line-height: 1.1; text-wrap: balance; overflow-wrap: anywhere; }
 .couverture-titre .petite { font-size: 0.62em; opacity: 0.8; }
+.couverture .couverture-logo { display: grid; place-items: center; width: 100%; height: 100%; padding: 0 11%; }
+.couverture .couverture-logo img { position: static; width: 100%; height: auto; max-height: 46%; object-fit: contain; filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.4)); }
 
 .de-face.livre { width: var(--p); perspective: none; }
 .de-face .couverture { box-shadow: 1px 0 0 rgb(255 255 255 / 0.12), 3px 4px 8px rgb(0 0 0 / 0.45); }

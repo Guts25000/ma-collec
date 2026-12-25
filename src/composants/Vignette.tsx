@@ -1,17 +1,17 @@
 /** Une couverture avec son titre, dans une grille ou une rangée. */
 import type { CSSProperties } from 'react'
 import { useEtageres } from '../donnees/collection'
-import { useAffiche } from '../donnees/images'
+import { useAffiche, useLogo } from '../donnees/images'
 import { annee, NOM_TYPE, type Titre } from '../modele'
-import { couleursDe, encreSur } from './couleurs'
 import type { Visuel } from './livre/composition'
-import { Couverture } from './livre/Livre'
+import { Couverture, teinteDuDos } from './livre/Livre'
 import { menuTitre } from './menus'
 
 export function Affiche({ t, grande }: { t: Visuel; grande?: string | null }) {
   const affiche = useAffiche(t.affiche)
-  const fond = couleursDe(t)[0]
-  return <span className="affiche" style={{ '--fond-dos': fond, '--encre-dos': encreSur(fond) } as CSSProperties}><Couverture t={t} affiche={affiche} grande={grande} /></span>
+  // sans affiche, la couverture montre le logo : son fond doit bien le faire ressortir
+  const { fond, encre } = teinteDuDos(t, useLogo(t.affiche ? null : (t.logo ?? null)))
+  return <span className="affiche" style={{ '--fond-dos': fond, '--encre-dos': encre } as CSSProperties}><Couverture t={t} affiche={affiche} grande={grande} /></span>
 }
 
 export function Vignette({ t, avecType }: { t: Titre; avecType?: boolean }) {

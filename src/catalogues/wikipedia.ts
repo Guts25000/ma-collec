@@ -4,7 +4,7 @@
  *  - les affiches viennent de Wikipédia en anglais (la version française n'a pas le droit d'en héberger).
  */
 import { simplifier, type Role, type Titre, type TypeOeuvre } from '../modele'
-import { classer, resultat, type Resultat } from './commun'
+import { classer, pertinence, resultat, type Resultat } from './commun'
 import { lireDistributionFilm, lireDistributionJeu, lireRolesEntreParentheses, MAX_ROLES, nettoyerWiki } from './distribution'
 import { adresse, json } from './http'
 
@@ -24,33 +24,50 @@ interface Page {
 }
 type Reponse = { query?: { pages?: Page[]; redirects?: { from: string; to: string }[]; normalized?: { from: string; to: string }[] } }
 
-/** Le thème Wikipédia et la description attendue pour chaque type. */
-const FILTRES: Record<TypeOeuvre, { theme: string; oui: RegExp; non: RegExp }> = {
+/**
+ * Le thème Wikipédia et la description attendue pour chaque type. Quand la description commence par le bon mot
+ * (`debut`), on la croit : « film américain de la saga Star Wars », « jeu vidéo de 2020 »…
+ */
+const FILTRES: Record<TypeOeuvre, { theme: string; debut: RegExp; oui: RegExp; non: RegExp }> = {
   film: {
     theme: 'films',
+    debut: /^(un |une |le )?(film|long[- ]m[ée]trage|court[- ]m[ée]trage|moyen[- ]m[ée]trage|téléfilm)\b/i,
     oui: /\b(film|long[- ]métrage|court[- ]métrage|moyen[- ]métrage|téléfilm|documentaire)\b/i,
     non: /^projet|série de films|franchise|trilogie|saga|genre|festival|cérémonie|liste|personnage|homonymie|acteur|actrice|réalisateur|réalisatrice|studio|société|bande originale|album|univers|compositeur|scénariste|critique|distribu|producteur|musique|animateur|créature/i,
   },
   serie: {
     theme: 'television',
+    debut: /^(une )?(mini-?|web-?)?série\b(?! de (films?|livres|jeux|romans|mangas?|bandes?))/i,
     oui: /\b(série|mini-?série|feuilleton|sitcom|émission|web-?série|docu)/i,
     non: /saison|épisode|personnage|liste|homonymie|act(eur|rice)|chaîne|série de (films|livres|jeux|romans)|homonym/i,
   },
   jeu: {
     theme: 'video-games',
+    debut: /^(un )?jeu (vidéo|mobile|en ligne|de [\p{L} -]+ vidéo)\b/iu,
     oui: /\bjeux? vidéo|\bjeu\b|visual novel/i,
     non: /série de jeux|personnage|liste|homonymie|studio|société|entreprise|développeur|console|franchise|éditeur|créat(eur|rice)|genre|page de/i,
   },
   manga: {
     theme: 'comics-and-anime',
+    debut: /^(un |une )?(série de )?(manga|manhwa|manhua|webtoon)\b/i,
     oui: /manga|manhwa|manhua|webtoon|bande dessinée/i,
     non: /personnage|liste|homonymie|studio|auteur de|mangaka|magazine|éditeur|^film/i,
   },
   anime: {
     theme: 'comics-and-anime',
+    debut: /^(un |une )?(anime|animé|série (télévisée )?d['’]animation)\b/i,
     oui: /anim|manga/i,
     non: /personnage|liste|homonymie|studio|auteur de|mangaka|magazine|éditeur|saison de/i,
   },
+}
+
+function duBonType(type: TypeOeuvre, p: Page): boolean {
+  const { debut, oui, non } = FILTRES[type]
+  const d = p.description ?? ''
+  if (/homonymie|page de liste/i.test(d)) return false
+  // « Taxi (film, 1998) » : c'est écrit dans le titre
+  if ((type === 'film' && /\((film|téléfilm)\b[^)]*\)$/i.test(p.title)) || (type === 'jeu' && /\(jeu vidéo[^)]*\)$/i.test(p.title))) return true
+  return debut.test(d) || (oui.test(d) && !non.test(d))
 }
 
 /** « Top Gun (film, 1986) » → « Top Gun » */
@@ -67,42 +84,36 @@ async function pages(base: string, params: Record<string, string | number>, sign
 const motsPropres = (texte: string) => texte.replace(/["*~:\\/()[\]{}|<>!?-]+/g, ' ').trim().split(/\s+/)
 
 export async function chercherWikipedia(type: 'film' | 'jeu', recherche: string, signal?: AbortSignal): Promise<Resultat[]> {
-  const filtre = FILTRES[type]
+  const { theme } = FILTRES[type]
   const mots = motsPropres(recherche)
   const dernier = mots.at(-1) ?? ''
 
-  const lancer = async (texte: string) => {
-    const rep = await pages(FR, {
-      generator: 'search',
-      gsrsearch: `${texte} articletopic:${filtre.theme}`,
-      gsrlimit: 20,
-      prop: 'description|langlinks|pageprops',
-      ppprop: 'wikibase_item',
-      lllang: 'en',
-      lllimit: 100,
-    }, signal)
-    return (rep.query?.pages ?? [])
-      .filter((p) => p.description && filtre.oui.test(p.description) && !filtre.non.test(p.description))
-      .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
+  const lancer = async (question: Record<string, string | number>) => {
+    const rep = await pages(FR, { ...question, prop: 'description|langlinks|pageprops', ppprop: 'wikibase_item', lllang: 'en', lllimit: 100, redirects: 1 }, signal)
+    return (rep.query?.pages ?? []).filter((p) => !p.missing && duBonType(type, p)).sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
   }
+  const parTheme = (texte: string) => lancer({ generator: 'search', gsrsearch: `${texte} articletopic:${theme}`, gsrlimit: 20 })
+  const commencePar = (texte: string) => lancer({ generator: 'prefixsearch', gpssearch: texte, gpslimit: 10 })
+  /** à quel point une page porte le nom cherché, en français ou en anglais */
+  const note = (p: Page) => pertinence({ titre: sansParentheses(p.title), autresTitres: (p.langlinks ?? []).map((l) => sansParentheses(l.title)) }, recherche)
 
-  let retenues = await lancer(mots.join(' '))
+  // trois questions à la fois : ce qui en parle, ce qui porte ce nom, et « Barbie (film… » perdu au milieu des autres Barbie
+  const [sujet, nom, precis] = await Promise.allSettled([parTheme(mots.join(' ')), commencePar(recherche), commencePar(`${recherche} (${type === 'film' ? 'film' : 'jeu vidéo'}`)])
+  if (sujet.status === 'rejected') throw sujet.reason
+  const deMemeNom = [nom, precis].flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).filter((p) => note(p) >= 1.5)
+  let retenues = sansDoublon([...sujet.value, ...deMemeNom])
   // rien, ou presque : le dernier mot n'est peut-être pas fini (« interst » → « interst* »)
-  if (retenues.length < 3 && dernier.length >= 3 && /^\p{L}+$/u.test(dernier)) {
-    const vus = new Set(retenues.map((p) => p.title))
-    const plus = await lancer([...mots.slice(0, -1), `${dernier}*`].join(' '))
-    retenues = [...retenues, ...plus.filter((p) => !vus.has(p.title))]
-  }
-  retenues = retenues.slice(0, 12)
+  if (retenues.length < 3 && dernier.length >= 3 && /^\p{L}+$/u.test(dernier)) retenues = sansDoublon([...retenues, ...(await parTheme([...mots.slice(0, -1), `${dernier}*`].join(' ')))])
+  retenues = retenues.map((p, i) => ({ p, i, n: note(p) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 14).map((x) => x.p)
 
-  const affiches = await affichesAnglaises(retenues.map((p) => p.langlinks?.[0]?.title).filter((t) => t !== undefined), signal)
+  const visuels = await visuelsAnglais(retenues.map((p) => p.langlinks?.[0]?.title).filter((t) => t !== undefined), signal)
 
   const liste = retenues.map((p) => {
     const anglais = p.langlinks?.[0]?.title
     const original = anglais ? sansParentheses(anglais) : null
     const titre = sansParentheses(p.title)
-    const an = anneeDans(p.title.slice(titre.length)) ?? anneeDans(p.description)
-    const affiche = (anglais && affiches.get(anglais)) || null
+    const { affiche = null, logo = null, annee = null } = (anglais && visuels.get(anglais)) || {}
+    const an = anneeDans(p.title.slice(titre.length)) ?? anneeDans(p.description) ?? annee
     return resultat({
       type,
       titre,
@@ -114,13 +125,21 @@ export async function chercherWikipedia(type: 'film' | 'jeu', recherche: string,
         source_api: 'wikipedia',
         id_api: p.title,
         affiche,
+        ...(logo ? { logo } : {}),
         date_sortie: an,
         titre_original: original && simplifier(original) !== simplifier(titre) ? original : null,
         lien: `https://fr.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`,
       },
     })
   })
-  return classer(liste, recherche)
+  // plusieurs films du même nom : ceux qui ont une affiche d'abord, puis le plus récent
+  const exacts = liste.filter((r) => pertinence(r, recherche) >= 4).sort((a, b) => Number(!!b.affiche) - Number(!!a.affiche) || Number(b.annee ?? 0) - Number(a.annee ?? 0))
+  return classer([...exacts, ...liste.filter((r) => !exacts.includes(r))], recherche)
+}
+
+function sansDoublon(liste: Page[]): Page[] {
+  const vus = new Set<string>()
+  return liste.filter((p) => !vus.has(p.title) && vus.add(p.title))
 }
 
 /** Le numéro Steam d'un jeu, d'après sa fiche Wikidata. */
@@ -156,13 +175,17 @@ async function imagesDePages(base: string, titres: string[], taille: number, lic
   return resultat
 }
 
-async function affichesAnglaises(titres: string[], signal?: AbortSignal): Promise<Map<string, string>> {
-  const affiches = new Map<string, string>()
-  for (const [t, { thumbnail: image }] of await imagesDePages(EN, titres, 600, 'any', signal)) {
-    // une image très large est un logo ou une photo, pas une affiche
-    if (image && image.width / image.height < 1.15) affiches.set(t, imagePropre(image.source)!)
+/** L'image en tête des pages anglaises : une affiche, une boîte de jeu en largeur, ou juste un logo dessiné. */
+async function visuelsAnglais(titres: string[], signal?: AbortSignal): Promise<Map<string, { affiche?: string; logo?: string; annee: string | null }>> {
+  const visuels = new Map<string, { affiche?: string; logo?: string; annee: string | null }>()
+  for (const [t, { thumbnail: image, description }] of await imagesDePages(EN, titres, 600, 'any', signal)) {
+    const annee = anneeDans(description)
+    const adresse = imagePropre(image?.source)
+    if (!image || !adresse) visuels.set(t, { annee })
+    else if (/\.svg(\.png)?$/i.test(adresse)) visuels.set(t, { logo: adresse, annee })
+    else visuels.set(t, { ...(image.width / image.height < 2 ? { affiche: adresse } : {}), annee })
   }
-  return affiches
+  return visuels
 }
 
 const METIER = /act(eur|rice|or|ress)|com[ée]di|voice|doubl|chant|singer|music|rapp|humorist|réalis|direct|producer|product|écriv|writer|mannequin|model|présent|presenter|danse|catch|wrestl|personality|animat/i
@@ -227,7 +250,7 @@ export async function distributionJeu(noms: string[], pageFrancaise: string | nu
 
 /** La jaquette de la boîte, pour proposer une autre image que celle de Steam. */
 export async function jaquetteWikipedia(noms: string[], signal?: AbortSignal): Promise<string[]> {
-  return [...new Set((await affichesAnglaises(noms, signal)).values())]
+  return [...new Set([...(await visuelsAnglais(noms, signal)).values()].flatMap((v) => v.affiche ?? []))]
 }
 
 /** Choisit le paragraphe d'introduction qui raconte l'histoire, sans aller jusqu'aux spoilers. */
@@ -327,13 +350,12 @@ export async function versionFrancaise(type: TypeOeuvre, noms: string[], signal?
 
 /** On n'accepte une page que si son titre français ou anglais est exactement le bon. */
 export function choisirPage(type: TypeOeuvre, noms: string[], liste: Page[]): Page | null {
-  const filtre = FILTRES[type]
   const voulus = new Set(noms.map((n) => simplifier(sansParentheses(n))))
   return (
     [...liste]
       .sort((a, b) => (a.index ?? 99) - (b.index ?? 99))
       .find((p) => {
-        if (!p.description || !filtre.oui.test(p.description) || filtre.non.test(p.description)) return false
+        if (!duBonType(type, p)) return false
         const titres = [p.title, ...(p.langlinks ?? []).map((l) => l.title)].map((t) => simplifier(sansParentheses(t)))
         return titres.some((t) => voulus.has(t))
       }) ?? null

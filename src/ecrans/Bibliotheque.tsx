@@ -1,17 +1,18 @@
 /** Une bibliothèque : son meuble avec les étagères, ou la grille des couvertures. */
 import { LayoutGrid, Library, Paintbrush, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Chat } from '../composants/Chat'
 import { ouvrirFeuille } from '../composants/fenetre'
 import { ICONE_TYPE } from '../composants/icones'
+import { Idees } from '../composants/Idees'
 import { Meuble } from '../composants/Meuble'
+import { MeubleVide } from '../composants/MeubleVide'
 import { Page } from '../composants/Page'
 import { Vignette } from '../composants/Vignette'
 import { changerReglage, useCollection, useReglage } from '../donnees/collection'
 import { boite } from '../donnees/etat'
 import { NOM_TYPE, nomStatut, simplifier, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { TRIS } from '../rangement'
-import { filtreType } from './Ajouter'
+import { filtreType, voirApercu } from './Ajouter'
 
 /** la dernière bibliothèque ouverte, pour y revenir depuis la barre du bas */
 export const derniereBiblio = boite<TypeOeuvre>('film')
@@ -57,12 +58,13 @@ export function Bibliotheque({ type }: { type: TypeOeuvre }) {
         })}
       </nav>
       {!titres.length ? (
-        <div className="biblio-vide">
-          <Chat />
-          <div className="biblio-vide-planche" aria-hidden="true" />
-          <h2>Aucun{feminin ? 'e' : ''} {NOM_TYPE[type].un.toLowerCase()} pour l'instant</h2>
-          <a className="bouton fort grand" href="#/ajouter" onClick={() => filtreType.changer(type)}><Plus aria-hidden="true" /> Ajouter {feminin ? 'ta première' : 'ton premier'} {NOM_TYPE[type].un.toLowerCase()}</a>
-        </div>
+        <>
+          <MeubleVide type={type}>
+            <h2>Aucun{feminin ? 'e' : ''} {NOM_TYPE[type].un.toLowerCase()} pour l'instant</h2>
+            <a className="bouton fort grand" href="#/ajouter" onClick={() => filtreType.changer(type)}><Plus aria-hidden="true" /> Ajouter {feminin ? 'ta première' : 'ton premier'} {NOM_TYPE[type].un.toLowerCase()}</a>
+          </MeubleVide>
+          <Idees key={type} type={type} titre="Pour commencer" nombre={21} ouvrir={voirApercu} />
+        </>
       ) : vue === 'grille' ? (
         <ul className="grille">{titres.filter((t) => correspond(t, q)).sort(TRIS.titre.comparer).map((t) => <li key={t.id}><Vignette t={t} /></li>)}</ul>
       ) : (

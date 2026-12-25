@@ -1,12 +1,14 @@
 /** Chercher un titre dans les catalogues et l'ajouter, ou l'ajouter à la main. */
 import { ArrowLeft, Check, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { chercher, completer, identifier, type Resultat } from '../catalogues'
+import { chercher, completer, identifier, retrouver, type Resultat } from '../catalogues'
+import { ajouterVite, enregistrer } from '../composants/ajout'
 import { annoncer } from '../composants/annonces'
 import { ChoixStatut, depuisJour } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
 import { Defilant } from '../composants/Defilant'
 import { Formulaire } from '../composants/Formulaire'
+import { Idees } from '../composants/Idees'
 import { GrandLivre } from '../composants/livre/GrandLivre'
 import { Page } from '../composants/Page'
 import { Resume } from '../composants/Resume'
@@ -14,7 +16,7 @@ import { ouvrirMenu } from '../composants/menu'
 import { ICONE_STATUT } from '../composants/menus'
 import { teinteFiche } from '../composants/teintes'
 import { Affiche, Vignette } from '../composants/Vignette'
-import { ajouter, modifier, reglages, supprimer, trouver, trouverSemblable, useCollection, useReglage } from '../donnees/collection'
+import { ajouter, trouverSemblable, useCollection, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { NOM_TYPE, nomStatut, nouveauTitre, presentation, STATUTS, TYPES, type Statut, type Titre, type TypeOeuvre } from '../modele'
 import { aller, retour } from '../route'
@@ -23,6 +25,12 @@ import { aller, retour } from '../route'
 const saisie = boite('')
 export const filtreType = boite<TypeOeuvre | null>(null)
 const choisi = boite<Resultat | null>(null)
+
+/** Ouvre l'aperçu d'un titre avant de l'ajouter. */
+export function voirApercu(r: Resultat) {
+  choisi.changer(r)
+  aller('#/ajouter/apercu')
+}
 
 export function Ajouter({ detail }: { detail: string }) {
   const texte = useBoite(saisie)
@@ -71,6 +79,7 @@ export function Ajouter({ detail }: { detail: string }) {
         <>
           <p className="ajouter-aide doux">Tape un nom&nbsp;: films, séries, jeux, mangas et animés sont fouillés en même temps.</p>
           {derniers.length > 0 && <section className="derniers"><h2>Tes derniers ajouts</h2><Defilant nom="Tes derniers ajouts" className="rangee">{derniers.map((t) => <Vignette key={t.id} t={t} avecType />)}</Defilant></section>}
+          <Idees key={type ?? 'tout'} type={type} titre="Pour remplir tes étagères" ouvrir={voirApercu} />
         </>
       ) : (
         <Resultats key={type ?? 'tout'} recherche={cherche} types={type ? [type] : TYPES} />
@@ -147,11 +156,10 @@ const Fantomes = () => <>{Array.from({ length: 7 }, (_, i) => <div key={i} class
 
 function Carte({ r }: { r: Resultat }) {
   const present = trouverSemblable(useCollection(), r)
-  const visuel = { titre: r.titre, type: r.type, affiche: r.affiche, couleurs: null }
+  const visuel = { titre: r.titre, type: r.type, affiche: r.affiche, logo: r.infos.logo, couleurs: null }
   const ouvrir = () => {
     if (present) return aller(`#/fiche/${present.id}`)
-    choisi.changer(r)
-    aller('#/ajouter/apercu')
+    voirApercu(r)
   }
   return (
     <div className="vignette resultat" onContextMenu={(e) => {
@@ -171,27 +179,6 @@ function Carte({ r }: { r: Resultat }) {
   )
 }
 
-/** Ajoute tout de suite avec ce qu'on sait, puis complète (résumé français, couleurs…) en arrière-plan. */
-async function enregistrer(trouve: Resultat, statut: Statut, dejaComplet?: Partial<Titre>, fini_le?: string | null): Promise<Titre> {
-  const r = await identifier(trouve)
-  const cleTmdb = reglages.lire().tmdb_cle ?? null
-  const t = await ajouter({ ...r.infos, ...dejaComplet, type: r.type, titre: dejaComplet?.titre ?? r.titre, statut, ...(fini_le === undefined ? {} : { fini_le, commence_le: r.type === 'film' ? fini_le : null }) })
-  void (async () => {
-    const [infos, couleurs] = await Promise.all([
-      dejaComplet ? {} : completer(r, cleTmdb).catch(() => ({})),
-      t.couleurs ? null : r.affiche ? couleursDeLAffiche(r.affiche) : null,
-    ])
-    const plus = { ...infos, ...(couleurs ? { couleurs } : {}) }
-    if (Object.keys(plus).length && trouver(t.id)) await modifier(t.id, plus)
-  })()
-  return t
-}
-
-async function ajouterVite(r: Resultat, statut: Statut = 'a_faire') {
-  const t = await enregistrer(r, statut)
-  annoncer(`${t.titre} est dans «\u00a0${nomStatut(statut, t.type, true)}\u00a0».`, { nom: 'Annuler', faire: () => void supprimer(t.id) })
-}
-
 /** La fiche avant ajout : tu vérifies que c'est le bon, puis tu choisis où le ranger. */
 function Apercu({ r }: { r: Resultat }) {
   const boite = useRef<HTMLDialogElement>(null)
@@ -205,7 +192,8 @@ function Apercu({ r }: { r: Resultat }) {
   useEffect(() => {
     boite.current?.showModal()
     const coupure = new AbortController()
-    identifier(r).then((x) => completer(x, cleTmdb, coupure.signal))
+    const entier = r.classique ? retrouver(r, cleTmdb, coupure.signal) : identifier(r)
+    entier.then(async (x) => ({ ...(r.classique ? x.infos : {}), ...(await completer(x, cleTmdb, coupure.signal).catch(() => ({}))) }))
       .catch(() => ({}))
       .then((i) => { if (!coupure.signal.aborted) setInfos(i) })
     if (r.affiche) void couleursDeLAffiche(r.affiche).then((c) => { if (!coupure.signal.aborted) setCouleurs(c) })

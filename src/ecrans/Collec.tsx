@@ -1,6 +1,7 @@
 /** Toute la collec' d'un coup : recherche, filtres et tri. */
-import { Search, X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
 import { useMemo } from 'react'
+import { Chat } from '../composants/Chat'
 import { Page } from '../composants/Page'
 import { Vignette } from '../composants/Vignette'
 import { useCollection } from '../donnees/collection'
@@ -29,7 +30,11 @@ export function Collec() {
   const filtre = f.texte !== '' || !!f.type || !!f.statut || f.noteMin > 0
 
   if (!titres.length)
-    return <Page titre="Tout"><div className="rien"><p>Aucun titre pour l'instant.</p><a className="bouton fort" href="#/ajouter">Ajouter un titre</a></div></Page>
+    return (
+      <Page titre="Tout">
+        <div className="biblio-vide"><Chat /><div className="biblio-vide-planche" aria-hidden="true" /><h2>Aucun titre pour l'instant</h2><a className="bouton fort grand" href="#/ajouter"><Plus aria-hidden="true" /> Ajouter un titre</a></div>
+      </Page>
+    )
 
   return (
     <Page titre="Tout" className="collec" sousTitre={`${liste.length} titre${liste.length > 1 ? 's' : ''}${filtre ? ` sur ${titres.length}` : ''}`}

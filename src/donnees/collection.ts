@@ -140,7 +140,8 @@ export async function completerSansBruit(id: string, infos: Partial<Titre>, remp
   const actuel = titres.lire().find((t) => t.id === id)
   if (!actuel) return
   // sauf si on le demande, on ne remplace jamais ce qui est déjà rempli
-  const manque = Object.fromEntries(Object.entries(infos).filter(([c, v]) => v !== undefined && (remplacer || actuel[c as keyof Titre] == null)))
+  const vide = (v: unknown) => v == null || (Array.isArray(v) && !v.length)
+  const manque = Object.fromEntries(Object.entries(infos).filter(([c, v]) => v !== undefined && (remplacer || vide(actuel[c as keyof Titre]))))
   if (!Object.keys(manque).length) return
   const enAttente = (await stockage.titres.aEnvoyer()).some((t) => t.id === id)
   const frais = titres.lire().find((t) => t.id === id)!
