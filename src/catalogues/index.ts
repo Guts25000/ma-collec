@@ -89,6 +89,13 @@ export async function completer(r: Resultat, cleTmdb: string | null, signal?: Ab
   }
 }
 
+/** Un résumé resté en anglais parce que Wikipédia ne répondait pas au moment de l'ajout : on retente en français. */
+export async function resumeFrancais(t: Titre, signal?: AbortSignal): Promise<Partial<Titre>> {
+  const rayon = t.type === 'anime' && t.total === 1 ? 'film' : t.type
+  const fr = await versionFrancaise(rayon, [t.titre, t.titre_original ?? ''], signal)
+  return fr?.resume ? { resume: fr.resume, resume_source: 'Wikipédia', lien: fr.lien } : {}
+}
+
 const valeur = <T extends object>(p: PromiseSettledResult<T>) => (p.status === 'fulfilled' ? p.value : {})
 
 async function enFrancais(r: Resultat, signal?: AbortSignal): Promise<Partial<Titre>> {

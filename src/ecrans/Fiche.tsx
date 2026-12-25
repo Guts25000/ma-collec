@@ -1,7 +1,8 @@
 /** La fiche d'un titre : tout ce que tu peux régler. Chaque changement est enregistré tout de suite. */
-import { ArrowLeft, Ellipsis, Image, Paintbrush, Pencil } from 'lucide-react'
+import { ArrowLeft, Ellipsis, Image, Paintbrush, Pencil, Wallpaper, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { habiller } from '../catalogues/habillage'
+import { imageVersAffiche } from '../composants/actions'
 import { annoncer } from '../composants/annonces'
 import { ChoixDate, ChoixNote, ChoixProgression, ChoixStatut } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
@@ -69,6 +70,7 @@ function useHabillage(t: Titre): { etat: 'charge' | 'rate' | 'fini'; reessayer: 
 function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => void }) {
   const changer = (c: Partial<Titre>) => void modifier(t.id, c)
   const zoneNote = useRef<HTMLElement>(null)
+  const champFond = useRef<HTMLInputElement>(null)
   const etageres = useEtageres(t.type)
   const { etat, reessayer } = useHabillage(t)
   const logo = useLogo(t.logo)
@@ -101,7 +103,11 @@ function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => voi
           <button className="bouton verre" onClick={(e) => ouvrirMenu(e.currentTarget, [
             { nom: 'Changer l’image…', Icone: Image, faire: () => ouvrirFeuille({ sorte: 'image', id: t.id }) },
             { nom: 'Personnaliser la tranche…', Icone: Paintbrush, faire: () => ouvrirFeuille({ sorte: 'dos', id: t.id }) },
+            null,
+            { nom: 'Choisir le fond…', Icone: Wallpaper, faire: () => champFond.current?.click() },
+            !!t.fond && { nom: 'Retirer le fond', Icone: X, faire: () => { changer({ fond: null }); annoncer('Fond retiré.', { nom: 'Annuler', faire: () => changer({ fond: t.fond }) }) } },
           ])}><Paintbrush aria-hidden="true" /> Personnaliser</button>
+          <input ref={champFond} hidden type="file" id="fiche-fond" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void imageVersAffiche(f, 1600).then((fond) => changer({ fond })).catch(() => annoncer("Cette image n'a pas pu être lue. Essaie avec un JPG ou un PNG.")) }} />
         </div>
         <div className="fiche-identite">
           {logo && t.logo ? <><img className="fiche-logo" src={logo.src} alt="" style={{ aspectRatio: `${logo.l} / ${logo.h}` }} data-sombre={logo.clarte < 0.35 || undefined} /><h1 className="invisible">{t.titre}</h1></> : <h1 className={t.titre.length > 34 ? 'long' : ''}>{t.titre}</h1>}

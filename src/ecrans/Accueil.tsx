@@ -47,14 +47,14 @@ export function Accueil() {
         </section>
       )}
 
-      {annee && finisEn(titres, annee).length > 2 && <AnnonceRetro annee={annee} titres={finisEn(titres, annee)} />}
-
-      {aFaire.length > 1 && <Pioche titres={aFaire} />}
-
       <section>
         <h2>Tes bibliothèques</h2>
         <div className="mini-meubles">{TYPES.map((type) => { const l = titres.filter((t) => t.type === type); return l.length ? <MiniMeuble key={type} type={type} titres={l} /> : null })}</div>
       </section>
+
+      {annee && finisEn(titres, annee).length > 2 && <AnnonceRetro annee={annee} titres={finisEn(titres, annee)} />}
+
+      {aFaire.length > 1 && <Pioche titres={aFaire} />}
 
       {aVenir.length > 0 && (
         <section>

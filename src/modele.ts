@@ -347,6 +347,9 @@ export function progressionCourte(t: Titre): string | null {
   }
 }
 
+/** Encore plus court, pour la pastille posée sur un livre. */
+export const progressionMini = (t: Titre) => (t.type === 'serie' ? `S${t.saison ?? 1}, ép. ${t.progression ?? 0}` : progressionCourte(t))
+
 export const episodesDeLaSaison = (t: Titre) => t.saisons?.[(t.saison ?? 1) - 1] || null
 
 /** « +1 » : passe à l'épisode suivant, et à la saison suivante si la saison est terminée. */

@@ -8,7 +8,7 @@ import { Ellipsis, Plus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
 import { createPortal } from 'react-dom'
 import { changerEtagere, creerEtagere, modifier, poser, useEtageres, useMeuble } from '../donnees/collection'
-import { avancer, annee, estAuBout, NOM_TYPE, nomStatut, progressionCourte, type Titre, type TypeOeuvre } from '../modele'
+import { avancer, annee, estAuBout, NOM_TYPE, nomStatut, progressionMini, type Titre, type TypeOeuvre } from '../modele'
 import { contenuDesEtageres, type Etagere } from '../rangement'
 import { aller } from '../route'
 import { annoncer } from './annonces'
@@ -342,7 +342,7 @@ function bloquerClic() {
 }
 
 function Avancement({ t }: { t: Titre }) {
-  const p = progressionCourte(t)
+  const p = progressionMini(t)
   if (!p) return null
   return (
     <div className="avancement" onPointerDown={(e) => e.stopPropagation()}>

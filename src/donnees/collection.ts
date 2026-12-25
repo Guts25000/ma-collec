@@ -136,11 +136,11 @@ export async function modifier(id: string, changements: Partial<Titre>) {
 }
 
 /** Ce qu'on retrouve sur Internet (acteurs, logo, fond) : gardé ici sans compter comme une modification. */
-export async function completerSansBruit(id: string, infos: Partial<Titre>) {
+export async function completerSansBruit(id: string, infos: Partial<Titre>, remplacer = false) {
   const actuel = titres.lire().find((t) => t.id === id)
   if (!actuel) return
-  // on ne remplace jamais ce qui est déjà rempli
-  const manque = Object.fromEntries(Object.entries(infos).filter(([c, v]) => v !== undefined && actuel[c as keyof Titre] == null))
+  // sauf si on le demande, on ne remplace jamais ce qui est déjà rempli
+  const manque = Object.fromEntries(Object.entries(infos).filter(([c, v]) => v !== undefined && (remplacer || actuel[c as keyof Titre] == null)))
   if (!Object.keys(manque).length) return
   const enAttente = (await stockage.titres.aEnvoyer()).some((t) => t.id === id)
   const frais = titres.lire().find((t) => t.id === id)!
