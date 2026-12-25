@@ -1,6 +1,6 @@
 /** Stockage dans une base SQLite (un seul fichier, macollec.db, dans le dossier de l'appli). */
 import Database from '@tauri-apps/plugin-sql'
-import { nouveauTitre, type Titre } from '../modele'
+import { depuisLaV1, nouveauTitre, type Titre } from '../modele'
 import type { Objet, Stockage, Table } from './stockage'
 
 // Les colonnes de la première version. Les tables sont créées côté Rust, dans src-tauri/migrations/.
@@ -36,8 +36,8 @@ function depuisLigne(ligne: Record<string, unknown>): Titre {
   }
   t.genres ??= []
   t.supprime = !!ligne.supprime
-  const plus = typeof ligne.plus === 'string' ? (JSON.parse(ligne.plus) as Partial<Titre>) : {}
-  return nouveauTitre({ ...(t as unknown as Titre), ...plus })
+  if (typeof ligne.plus !== 'string') return depuisLaV1(nouveauTitre(t as unknown as Titre))
+  return nouveauTitre({ ...(t as unknown as Titre), ...(JSON.parse(ligne.plus) as Partial<Titre>) })
 }
 
 /** « INSERT … ON CONFLICT DO UPDATE » : crée la ligne, ou la remplace si l'id existe déjà.

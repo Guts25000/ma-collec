@@ -204,6 +204,15 @@ export function nouveauTitre(base: Partial<Titre> & Pick<Titre, 'type' | 'titre'
 }
 
 /**
+ * Un titre enregistré par la première version n'a pas d'activité : on la retrouve d'après ses dates.
+ * La V1 datait « fini » du moment de l'ajout, même pour un film vu il y a dix ans : cette date-là ne veut rien dire.
+ */
+export function depuisLaV1(t: Titre): Titre {
+  const fini_le = t.fini_le && Date.parse(t.fini_le) - Date.parse(t.ajoute_le) > 30 * 60_000 ? t.fini_le : null
+  return { ...t, fini_le, historique: [{ le: t.ajoute_le, quoi: 'ajout' }, ...(fini_le ? [{ le: fini_le, quoi: 'fin' as const }] : [])] }
+}
+
+/**
  * Vérifie un titre venu de l'extérieur (sauvegarde, autre appareil) : on ne garde que les champs
  * connus, avec le bon type. Renvoie null si ce n'est pas un titre.
  */
@@ -226,7 +235,7 @@ export function verifierTitre(brut: unknown): Titre | null {
     .map((o): Role => ({ personnage: texte(o.personnage), image: image(o.image), acteur: texte(o.acteur), photo: image(o.photo), vf: texte(o.vf) }))
     .filter((o) => o.personnage || o.acteur)
   const dos = x.dos && typeof x.dos === 'object' ? (x.dos as Record<string, unknown>) : null
-  return {
+  const t: Titre = {
     ...base,
     id: texte(x.id) ?? base.id,
     titre_original: texte(x.titre_original),
@@ -273,6 +282,7 @@ export function verifierTitre(brut: unknown): Titre | null {
     modifie_le: date(x.modifie_le) ?? base.modifie_le,
     supprime: x.supprime === true,
   }
+  return x.historique === undefined ? depuisLaV1(t) : t
 }
 
 export const annee = (t: { date_sortie: string | null }) => t.date_sortie?.slice(0, 4) ?? null

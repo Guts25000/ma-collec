@@ -3,6 +3,8 @@ import { CalendarClock, Check, ChevronLeft, ChevronRight, Play } from 'lucide-re
 import { useMemo, useState, type CSSProperties } from 'react'
 import { cleJour, minuit, raconter } from '../activite'
 import { disposer } from '../composants/disposition'
+import { ouvrirFeuille } from '../composants/fenetre'
+import { useSansDate } from '../composants/Feuilles'
 import { gabarit } from '../composants/livre/composition'
 import { Livre } from '../composants/livre/Livre'
 import { Page } from '../composants/Page'
@@ -41,6 +43,7 @@ export function Calendrier() {
   const v = useBoite(vue)
   const titres = useCollection()
   const aVenir = useAVenir()
+  const sansDate = useSansDate()
   const toutes = useMemo(() => periodes(titres), [titres])
   const [choisi, setChoisi] = useState(cleJour(new Date()))
   const aller = (n: number) => mois.changer(new Date(m.getFullYear() + (v === 'annee' ? n : 0), m.getMonth() + (v === 'annee' ? 0 : n), 1))
@@ -62,7 +65,16 @@ export function Calendrier() {
       {v === 'mois' ? (
         <div className="calendrier-mois">
           <Mois m={m} periodes={toutes} aVenir={aVenir} choisi={choisi} choisir={setChoisi} />
-          <JourChoisi jour={choisi} titres={titres} periodes={toutes} aVenir={aVenir} />
+          <div className="calendrier-cote">
+            <JourChoisi jour={choisi} titres={titres} periodes={toutes} aVenir={aVenir} />
+            {sansDate.length > 0 && (
+              <div className="carte sans-date">
+                <h3>{sansDate.length} titre{sansDate.length > 1 ? 's' : ''} sans date</h3>
+                <p className="petit-texte">Tu te souviens quand c'était&nbsp;? {sansDate.length > 1 ? 'Ils viendront se placer' : 'Il viendra se placer'} dans le calendrier.</p>
+                <button className="bouton" onClick={() => ouvrirFeuille({ sorte: 'dates' })}>Compléter</button>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <Annee annee={m.getFullYear()} titres={titres} />

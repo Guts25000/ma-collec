@@ -122,6 +122,7 @@
 .champ-recherche.grand .rond { right: 11px; width: 32px; height: 32px; }
 .ajouter-aide { font-size: 16px; }
 .ajouter-main { color: var(--doux); }
+.derniers { display: grid; gap: 14px; }
 .resultats { display: grid; gap: 34px; }
 .resultats section { display: grid; gap: 14px; }
 .resultats h2 { display: flex; align-items: center; gap: 10px; }
@@ -352,7 +353,10 @@
 .barre-nom { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .barre svg.lucide { width: 14px; height: 14px; stroke-width: 2.8; color: var(--type); }
 [data-theme='sombre'] .barre svg.lucide { color: color-mix(in srgb, var(--type) 60%, #fff); }
-.jour-choisi { display: grid; gap: 14px; position: sticky; top: 82px; }
+.calendrier-cote { display: grid; gap: 16px; position: sticky; top: 82px; }
+.jour-choisi { display: grid; gap: 14px; }
+.sans-date { display: grid; gap: 8px; justify-items: start; }
+.sans-date .bouton { margin-top: 4px; }
 .jour-choisi h2 { font-size: 18px; }
 .jour-choisi h3 { font-size: 13px; font-weight: 560; }
 .ligne-titre { display: flex; align-items: center; gap: 13px; padding: 7px 8px; margin: 0 -8px; border-radius: 12px; transition: background 0.15s; }
@@ -514,6 +518,19 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
 .lumieres span.eteinte { background: var(--plein-2); box-shadow: none; }
 .segments.plein { display: flex; }
 
+.dates-manquantes { display: grid; gap: 4px; }
+.dates-manquantes li { display: flex; align-items: center; gap: 13px; min-height: 60px; }
+.dates-manquantes input:not([type='radio']) { width: 150px; min-height: 36px; font-size: 14px; }
+.dates-manquantes .lien { width: 88px; font-size: 13.5px; }
+.nouveautes { display: grid; justify-items: center; gap: 20px; padding: 6px 10px 4px; }
+.nouveautes img { width: 92px; height: 92px; filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.35)); }
+.feuille .nouveautes h3 { font-size: 27px; font-weight: 740; letter-spacing: -0.035em; color: var(--encre); }
+.nouveautes ul { display: grid; gap: 17px; }
+.nouveautes li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 14px; align-items: start; font-size: 14.5px; line-height: 1.4; }
+.nouveautes li svg.lucide { width: 32px; height: 32px; color: var(--accent); stroke-width: 1.7; margin-top: 3px; }
+.nouveautes li b { display: block; font-size: 15.5px; font-weight: 640; }
+.nouveautes .bouton { width: 100%; max-width: 340px; margin-top: 4px; }
+
 .roles-edition { display: grid; gap: 10px; }
 .roles-edition li { display: grid; grid-template-columns: 46px 1fr 1fr 34px; gap: 10px; align-items: center; }
 .roles-photo { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; overflow: hidden; background: var(--plein); cursor: pointer; }
@@ -523,7 +540,7 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
 /* ——— plus étroit ——— */
 @media (max-width: 1180px) {
   .calendrier-mois { grid-template-columns: minmax(0, 1fr); }
-  .jour-choisi { position: static; }
+  .calendrier-cote { position: static; }
   /* sur une ou deux colonnes : ta note et ta progression d'abord, les détails à la fin */
   .fiche-corps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 18px; }
   .fiche-large, .fiche-cote { display: contents; }
@@ -663,6 +680,8 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
   .perso-dos-apercu { height: 330px; }
   .perso-dos-apercu .livre { zoom: 0.76; }
   .matieres { gap: 8px; }
+  .dates-manquantes li { flex-wrap: wrap; padding: 8px 0; }
+  .dates-manquantes .ligne-texte { flex-basis: calc(100% - 60px); }
   .roles-edition li { grid-template-columns: 46px 1fr 34px; }
   .roles-edition li > input:nth-of-type(2) { grid-column: 2; }
 }

@@ -1,12 +1,13 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { ClipboardPaste, ImagePlus, Plus, RotateCcw, Trash2, X, ZoomIn } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { CalendarDays, CircleUserRound, ClipboardPaste, ImagePlus, Library, Paintbrush, Plus, RotateCcw, Trash2, UsersRound, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
-import { changerMeuble, modifier, reglages, trouver, useCollection, useMeuble } from '../donnees/collection'
+import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
 import { useBoite } from '../donnees/etat'
-import { NOM_TYPE, TYPES, type Role, type StyleDos, type Titre, type TypeOeuvre } from '../modele'
+import { NOM_TYPE, nomStatut, TYPES, type Role, type StyleDos, type Titre, type TypeOeuvre } from '../modele'
 import { imageVersAffiche } from './actions'
 import { annoncer } from './annonces'
+import { depuisJour } from './champs'
 import { couleursDe, couleursDeLAffiche } from './couleurs'
 import { feuille, fermerFeuille } from './fenetre'
 import { composer } from './livre/composition'
@@ -19,6 +20,8 @@ export function Feuilles() {
   const f = useBoite(feuille)
   if (!f) return null
   if (f.sorte === 'meuble') return <DecorerMeuble type={f.type} />
+  if (f.sorte === 'dates') return <DatesManquantes />
+  if (f.sorte === 'nouveautes') return <Nouveautes />
   const t = trouver(f.id)
   if (!t) return null
   if (f.sorte === 'image') return <ChangerImage key={f.id} t={t} />
@@ -269,6 +272,75 @@ function DecorerMeuble({ type }: { type: TypeOeuvre }) {
         </div>
       </section>
       <label className="rangee-reglage"><span><b>Objets déco</b><span className="petit-texte">Ils se posent là où il reste de la place. Clique sur un objet pour en changer.</span></span><span className="interrupteur"><input type="checkbox" checked={m.objets} onChange={(e) => void changerMeuble(type, { objets: e.target.checked })} /><i /></span></label>
+    </Feuille>
+  )
+}
+
+// ——— les dates qui manquent au calendrier ———
+
+/** finis ou en cours, mais on ne sait pas depuis quand ; sans ceux où tu as dit « je sais plus » */
+export function useSansDate(): Titre[] {
+  const ignores = useReglage('dates_inconnues')
+  const titres = useCollection()
+  return useMemo(() => {
+    const oublies = new Set(JSON.parse(ignores ?? '[]') as string[])
+    return titres.filter((t) => ((t.statut === 'fini' && !t.fini_le) || (t.statut === 'en_cours' && !t.commence_le)) && !oublies.has(t.id)).sort((a, b) => (a.ajoute_le < b.ajoute_le ? 1 : -1))
+  }, [titres, ignores])
+}
+
+function DatesManquantes() {
+  // la liste ne bouge pas pendant qu'on la remplit
+  const [liste] = useState(useSansDate())
+  const [faits, setFaits] = useState<Record<string, string>>({})
+  const connus = useCollection()
+  const oublier = (t: Titre) => {
+    setFaits((f) => ({ ...f, [t.id]: 'Tant pis' }))
+    void changerReglage('dates_inconnues', JSON.stringify([...(JSON.parse(reglages.lire().dates_inconnues ?? '[]') as string[]), t.id]))
+  }
+  return (
+    <Feuille titre="C'était quand&nbsp;?" large={600} gauche={<span />} droite={<button className="bouton fort" onClick={fermerFeuille}>OK</button>}>
+      <p className="doux">Donne une date à ceux dont tu te souviens&nbsp;: ils apparaîtront dans le calendrier.</p>
+      <ul className="dates-manquantes">
+        {liste.map((t) => {
+          const fini = t.statut === 'fini', actuel = connus.find((x) => x.id === t.id) ?? t
+          const jour = (fini ? actuel.fini_le : actuel.commence_le)?.slice(0, 10) ?? ''
+          return (
+            <li key={t.id}>
+              <span className="ligne-image"><Affiche t={t} /></span>
+              <span className="ligne-texte"><b>{t.titre}</b><i>{fini ? nomStatut('fini', t.type) : `Commencé${NOM_TYPE[t.type].feminin ? 'e' : ''}`} le</i></span>
+              {faits[t.id] ? <span className="doux">{faits[t.id]}</span> : <>
+                <input type="date" aria-label={`Date pour ${t.titre}`} defaultValue={jour} max={new Date().toLocaleDateString('sv-SE')}
+                  onChange={(e) => { const le = depuisJour(e.target.value); if (le && e.target.validity.valid) void modifier(t.id, fini ? { fini_le: le, ...(t.type === 'film' ? { commence_le: le } : {}) } : { commence_le: le }) }} />
+                {!jour && <button className="lien" onClick={() => oublier(t)}>Je sais plus</button>}
+              </>}
+            </li>
+          )
+        })}
+      </ul>
+    </Feuille>
+  )
+}
+
+// ——— les nouveautés, montrées une fois après une grosse mise à jour ———
+
+function Nouveautes() {
+  const doigt = matchMedia('(pointer: coarse)').matches
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '2') }
+  const liste: [LucideIcon, string, string][] = [
+    [Library, "Range comme tu veux", `Une bibliothèque par type. ${doigt ? 'Reste appuyé sur un livre, puis glisse-le' : 'Glisse un livre'} pour le déplacer, et touche le nom d'une étagère pour le changer.`],
+    [Paintbrush, 'Personnalise tout', `${doigt ? 'Appui long' : 'Clic droit'} sur un livre pour changer son image ou sa tranche. Le pinceau change le bois et la lumière du meuble.`],
+    [UsersRound, 'Qui joue dedans', 'Personnages, acteurs et voix françaises sur chaque fiche.'],
+    [CalendarDays, 'Ton calendrier', "Ce que t'as commencé et fini, jour par jour, et ce qui sort bientôt."],
+    [CircleUserRound, 'Ton compte', "Ton pseudo, ta photo, ton top 5, ton activité et la rétro de ton année."],
+  ]
+  return (
+    <Feuille titre="Ma Collec' 2" large={520} gauche={<span />} droite={<span />} fermer={fermer}>
+      <div className="nouveautes">
+        <img src="./icone-192.png" alt="" />
+        <h3>Ta collec' a refait la déco</h3>
+        <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
+        <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
+      </div>
     </Feuille>
   )
 }

@@ -1,5 +1,5 @@
 /** Même contrat que SQLite, mais pour un navigateur : IndexedDB, la petite base intégrée aux navigateurs. */
-import { nouveauTitre, type Titre } from '../modele'
+import { depuisLaV1, nouveauTitre, type Titre } from '../modele'
 import type { Objet, Stockage, Table } from './stockage'
 
 type Ligne<T> = T & { a_envoyer: 0 | 1 }
@@ -43,7 +43,7 @@ export async function ouvrirNavigateur(): Promise<Stockage> {
     }
   }
 
-  const titres = table<Titre>('titres', (t) => nouveauTitre(t))
+  const titres = table<Titre>('titres', (t) => (t.historique ? nouveauTitre(t) : depuisLaV1(nouveauTitre(t))))
   const objets = table<Objet>('objets', (o) => o)
   const lireTexte = async (nom: string, cle: string) => ((await attendre(magasin(nom).get(cle))) as string | undefined) ?? null
 

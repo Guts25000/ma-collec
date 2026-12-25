@@ -7,6 +7,8 @@ export type FeuilleOuverte =
   | { sorte: 'dos'; id: string }
   | { sorte: 'roles'; id: string }
   | { sorte: 'meuble'; type: TypeOeuvre }
+  | { sorte: 'dates' }
+  | { sorte: 'nouveautes' }
 
 export const feuille = boite<FeuilleOuverte | null>(null)
 export const ouvrirFeuille = (f: FeuilleOuverte) => feuille.changer(f)

@@ -7,7 +7,8 @@ import './styles/ecrans.css'
 import { App } from './App'
 import { policesPretes } from './composants/livre/polices'
 import { dansTauri } from './catalogues/http'
-import { chargerCollection } from './donnees/collection'
+import { ouvrirFeuille } from './composants/fenetre'
+import { changerReglage, chargerCollection, reglages, tousLesTitres } from './donnees/collection'
 import { enrichirLaCollec } from './donnees/enrichir'
 import { chercherMaj } from './donnees/maj'
 import { demarrerSynchro } from './synchro/moteur'
@@ -19,6 +20,11 @@ Promise.all([chargerCollection(), Promise.race([policesPretes(), new Promise((su
   .then(() => {
     racine.render(<App />)
     demarrerSynchro()
+    // après la grosse mise à jour, on présente une fois ce qui a changé (pas à quelqu'un qui découvre l'appli)
+    if (reglages.lire().nouveautes !== '2') {
+      if (tousLesTitres().some((t) => !t.supprime)) setTimeout(() => ouvrirFeuille({ sorte: 'nouveautes' }), 900)
+      else void changerReglage('nouveautes', '2')
+    }
     void enrichirLaCollec()
     setTimeout(() => void chercherMaj(true), 9000)
     if (!dansTauri && import.meta.env.PROD) {

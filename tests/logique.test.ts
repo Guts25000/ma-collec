@@ -169,6 +169,15 @@ describe('ce qui découle d’un changement', () => {
   })
 })
 
+describe('reprise des titres de la première version', () => {
+  it('oublie la fausse date de fin, garde la vraie', () => {
+    const v1 = { type: 'film', titre: 'A', statut: 'fini', ajoute_le: '2026-12-24T22:00:00.000Z', modifie_le: '2026-12-24T22:00:00.000Z' }
+    expect(verifierTitre({ ...v1, fini_le: '2026-12-24T22:00:00.000Z' })).toMatchObject({ fini_le: null, historique: [{ quoi: 'ajout' }] })
+    expect(verifierTitre({ ...v1, fini_le: '2026-12-25T21:00:00.000Z' })).toMatchObject({ fini_le: '2026-12-25T21:00:00.000Z', historique: [{ quoi: 'ajout' }, { quoi: 'fin' }] })
+    expect(verifierTitre({ ...v1, fini_le: '2026-12-24T22:00:00.000Z', historique: [] })).toMatchObject({ fini_le: '2026-12-24T22:00:00.000Z' })
+  })
+})
+
 describe('acteurs et personnages', () => {
   it('lit la distribution d’un film', () => {
     const page = "== Distribution ==\n* [[Alice Martin]] {{Doublage|VF=Bob Durand}} : capitaine Zoé « Éclair » Petit\n* [[Jean Test (acteur)|Jean Test]] : M. Ping\n* Version originale : truc\n\n== Production ==\n* Paul Faux : pas un rôle"

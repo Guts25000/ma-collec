@@ -1,6 +1,6 @@
 /** Chercher un titre dans les catalogues et l'ajouter, ou l'ajouter à la main. */
 import { ArrowLeft, Check, Plus, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { chercher, completer, identifier, type Resultat } from '../catalogues'
 import { annoncer } from '../composants/annonces'
 import { ChoixStatut, depuisJour } from '../composants/champs'
@@ -13,7 +13,7 @@ import { Resume } from '../composants/Resume'
 import { ouvrirMenu } from '../composants/menu'
 import { ICONE_STATUT } from '../composants/menus'
 import { teinteFiche } from '../composants/teintes'
-import { Affiche } from '../composants/Vignette'
+import { Affiche, Vignette } from '../composants/Vignette'
 import { ajouter, modifier, reglages, supprimer, trouver, trouverSemblable, useCollection, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { NOM_TYPE, nomStatut, nouveauTitre, presentation, STATUTS, TYPES, type Statut, type Titre, type TypeOeuvre } from '../modele'
@@ -30,6 +30,8 @@ export function Ajouter({ detail }: { detail: string }) {
   const apercu = useBoite(choisi)
   const champ = useRef<HTMLInputElement>(null)
   const cherche = useRetard(texte.trim(), 350)
+  const collection = useCollection()
+  const derniers = useMemo(() => collection.filter((t) => !type || t.type === type).sort((a, b) => (a.ajoute_le < b.ajoute_le ? 1 : -1)).slice(0, 14), [collection, type])
 
   useEffect(() => {
     if (matchMedia('(pointer: fine)').matches || !saisie.lire()) champ.current?.focus()
@@ -66,7 +68,10 @@ export function Ajouter({ detail }: { detail: string }) {
       </div>
 
       {cherche.length < 2 ? (
-        <p className="ajouter-aide doux">Tape un nom&nbsp;: films, séries, jeux, mangas et animés sont fouillés en même temps.</p>
+        <>
+          <p className="ajouter-aide doux">Tape un nom&nbsp;: films, séries, jeux, mangas et animés sont fouillés en même temps.</p>
+          {derniers.length > 0 && <section className="derniers"><h2>Tes derniers ajouts</h2><Defilant nom="Tes derniers ajouts" className="rangee">{derniers.map((t) => <Vignette key={t.id} t={t} avecType />)}</Defilant></section>}
+        </>
       ) : (
         <Resultats key={type ?? 'tout'} recherche={cherche} types={type ? [type] : TYPES} />
       )}
