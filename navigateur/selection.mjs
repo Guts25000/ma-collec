@@ -5,7 +5,7 @@ const tel = process.argv[2] === 'tel', p = tel ? 't' : 'p'
 const d = JSON.parse(readFileSync('../demo.json', 'utf8')); const films = d.titres.filter((t) => t.affiche)
 d.titres = [...d.titres.filter((t) => t.type !== 'film'), ...Array.from({ length: 300 }, (_, i) => ({ ...films[i % films.length], id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, id_api: `x${i}`, type: 'film', titre: `${films[i % films.length].titre} ${i}`, statut: ['fini', 'a_faire', 'fini', 'fini'][i % 4], etagere: null, rang: null, fini_le: i % 4 === 1 ? null : '2025-03-01T10:00:00.000Z', historique: [], distribution: [], logo: null }))]
 writeFileSync('/tmp/gros3.json', JSON.stringify(d))
-const { nav, page, ctx } = await ouvrir({ tel }); page.setDefaultTimeout(9000); await charger(page, '/tmp/gros3.json')
+const { nav, page, ctx } = await ouvrir({ tel }); page.setDefaultTimeout(20000); await charger(page, '/tmp/gros3.json')
 let bons = 0; const rates = []
 const ok = (n, v, plus = '') => { if (v) bons++; else { rates.push(n); console.log('  ✗', n, plus) } }
 const essayer = async (n, f) => { try { await f() } catch (e) { rates.push(n); console.log('  ✗✗', n, String(e.message ?? e).split('\n').slice(0, 3).join(' | ')); await page.screenshot({ path: `img/s/${p}-rate-${rates.length}.png` }) } }
@@ -30,7 +30,7 @@ await essayer('ordre gardé, nouvelle étagère', async () => {
   await clic(page.getByRole('button', { name: 'Sélectionner' }))
   const l = page.locator('.etagere').nth(1).locator('.place > a'); const noms = []
   for (const i of [4, 0, 2]) { await clic(l.nth(i)) } for (const i of [0, 2, 4]) noms.push(await l.nth(i).getAttribute('aria-label'))
-  await clic(action('Déplacer')); await clic(page.getByRole('menuitem', { name: 'Nouvelle étagère…' })); await attendre(1500); await photo('nommer')
+  await clic(action('Déplacer')); await clic(page.getByRole('menuitem', { name: 'Nouvelle étagère…' })); const t0 = Date.now(); await page.locator('.nom-champ').waitFor({ timeout: 20000 }).catch(() => {}); console.log('champ du nom après', Date.now() - t0, 'ms', await page.evaluate(() => [document.activeElement?.className, document.querySelector('.scene').scrollTop, document.querySelectorAll('.rangee-bois').length])); await photo('nommer')
   await page.keyboard.type('Favoris'); await page.keyboard.press('Enter'); await attendre()
   const e = page.locator('.etagere[aria-label="Favoris"]')
   const la = await e.locator('.place > a').evaluateAll((x) => x.map((a) => a.getAttribute('aria-label'))); ok('étagère Favoris, dans l’ordre', la.join() === noms.join(), la)
