@@ -9,6 +9,7 @@ import { chercherTvmaze, saisonsTvmaze } from './tvmaze'
 import { chercherWikipedia, detailsWikipedia, numeroSteam, versionFrancaise } from './wikipedia'
 
 export type { Resultat } from './commun'
+export { classiques } from './classiques'
 
 const memoire = new Map<string, Resultat[]>()
 
@@ -63,6 +64,25 @@ export function identifier(r: Resultat): Promise<Resultat> {
     identifies.set(r.cle, p)
   }
   return p
+}
+
+/** Retrouve la fiche complète d'un titre dont on ne connaît que le nom, l'année et le numéro. */
+export async function retrouver(r: Resultat, cleTmdb: string | null, signal?: AbortSignal): Promise<Resultat> {
+  const noms = [r.titre, ...(r.autresTitres ?? [])].filter(Boolean)
+  const memeAnnee = (x: Resultat) => !x.annee || !r.annee || Math.abs(Number(x.annee) - Number(r.annee)) <= 1
+  const memeNom = (x: Resultat) => [x.titre, ...(x.autresTitres ?? [])].some((n) => noms.some((m) => simplifier(m) === simplifier(n)))
+  let trouve: Resultat | undefined
+  // le nom français d'abord, puis le nom d'origine
+  for (const nom of noms.slice(0, 2)) {
+    const liste = await chercher(r.type, nom, cleTmdb, signal)
+    trouve = liste.find((x) => x.cle === r.cle) ?? liste.find((x) => memeAnnee(x) && memeNom(x))
+    if (trouve) break
+  }
+  if (!trouve) return r
+  // sur iPhone, un jeu Steam se retrouve sur Wikipédia : il garde son numéro Steam et son image
+  if (r.infos.source_api === 'steam' && trouve.infos.source_api === 'wikipedia')
+    return { ...r, page: trouve.infos.id_api!, infos: { ...trouve.infos, ...r.infos } }
+  return trouve
 }
 
 /** Complète un résultat avant de l'enregistrer : résumé en français, durée, saisons, genres… */

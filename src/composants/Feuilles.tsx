@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { CalendarDays, CircleUserRound, ClipboardPaste, ImagePlus, Library, Paintbrush, Plus, RotateCcw, Trash2, UsersRound, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleUserRound, ClipboardPaste, ImagePlus, Library, ListChecks, Paintbrush, Plus, RotateCcw, Trash2, UsersRound, X, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -332,6 +332,7 @@ function Nouveautes() {
     [UsersRound, 'Qui joue dedans', 'Personnages, acteurs et voix françaises sur chaque fiche.'],
     [CalendarDays, 'Ton calendrier', "Ce que t'as commencé et fini, jour par jour, et ce qui sort bientôt."],
     [CircleUserRound, 'Ton compte', "Ton pseudo, ta photo, ton top 5, ton activité et la rétro de ton année."],
+    [ListChecks, 'Remplis tes étagères', `Dans «\u00a0Ajouter\u00a0», des classiques à cocher d'un ${doigt ? 'doigt' : 'clic'}.`],
   ]
   return (
     <Feuille titre="Ma Collec' 2" large={520} gauche={<span />} droite={<span />} fermer={fermer}>

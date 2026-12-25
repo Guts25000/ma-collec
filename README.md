@@ -7,6 +7,7 @@ Tes films, séries, jeux, mangas et animés, rangés sur de belles étagères. A
 - **Une bibliothèque par type**, avec ses étagères à nommer, à trier et à ranger soi-même en glissant les livres. Au survol, le livre sort et pivote pour montrer sa couverture.
 - **Tout personnaliser** : le bois et la lumière du meuble, les objets déco, la couleur et l'écriture d'une tranche, l'image de chaque œuvre.
 - **Une fiche complète** : résumé, personnages, acteurs et voix françaises, note, avis, progression, dates.
+- **Des classiques à cocher** : 490 titres connus, pour remplir ses étagères en quelques clics.
 - **Un calendrier** de ce qui a été commencé et fini, avec les prochaines sorties.
 - **Un compte** : pseudo, photo, top 5, chiffres et activité récente.
 - Synchro entre appareils (facultative), sauvegarde dans un fichier, mises à jour en un clic.

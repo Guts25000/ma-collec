@@ -56,6 +56,22 @@ async function preparerAffiche(adresse: string): Promise<string | null> {
   })
 }
 
+/** Le tour de l'image est-il d'une seule couleur ? Alors le logo est posé sur un fond (souvent blanc) : il ferait un pavé. */
+function surUnFond(pixels: Uint8ClampedArray, L: number, H: number): boolean {
+  const couleurs = new Map<number, number>()
+  let tour = 0
+  const voir = (x: number, y: number) => {
+    const i = (y * L + x) * 4
+    tour++
+    if (pixels[i + 3] < 200) return
+    const c = ((pixels[i] >> 5) << 6) | ((pixels[i + 1] >> 5) << 3) | (pixels[i + 2] >> 5)
+    couleurs.set(c, (couleurs.get(c) ?? 0) + 1)
+  }
+  for (let x = 0; x < L; x++) { voir(x, 0); voir(x, H - 1) }
+  for (let y = 0; y < H; y++) { voir(0, y); voir(L - 1, y) }
+  return Math.max(0, ...couleurs.values()) > tour * 0.7
+}
+
 /** Découpe les bords vides du logo et mesure s'il est clair ou foncé. Refuse les logos sur fond blanc. */
 async function preparerLogo(adresse: string): Promise<Logo | null> {
   const cle = `logo|${adresse}`
@@ -79,7 +95,7 @@ async function preparerLogo(adresse: string): Promise<Logo | null> {
         if (y > y1) y1 = y
         if (a > 128) { pleins++; clarte += (0.3 * pixels[i] + 0.59 * pixels[i + 1] + 0.11 * pixels[i + 2]) / 255 }
       }
-    if (vides < L * H * 0.12 || x1 < x0 || !pleins) {
+    if (x1 < x0 || !pleins || (vides < L * H * 0.3 && surUnFond(pixels, L, H))) {
       void stockage.ecrireReserve(cle, 'null')
       return null
     }

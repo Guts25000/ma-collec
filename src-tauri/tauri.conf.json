@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost data: blob: https://fr.wikipedia.org https://en.wikipedia.org https://upload.wikimedia.org https://static.tvmaze.com https://s4.anilist.co https://*.steamstatic.com https://image.tmdb.org https://cdn.myanimelist.net; object-src 'none'; base-uri 'none'; form-action 'none'"
+      "csp": "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost data: blob: https://fr.wikipedia.org https://en.wikipedia.org https://*.wikimedia.org https://static.tvmaze.com https://s4.anilist.co https://*.steamstatic.com https://image.tmdb.org https://cdn.myanimelist.net; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
   "bundle": {

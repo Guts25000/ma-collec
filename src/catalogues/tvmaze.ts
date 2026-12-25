@@ -15,11 +15,14 @@ interface Serie {
   webChannel: { name: string } | null
 }
 
+/** TVmaze range « The Boys » dans les séries pour adultes : on garde celles qui racontent vraiment quelque chose. */
+const DE_L_ACTION = new Set(['Action', 'Adventure', 'Fantasy', 'Science-Fiction', 'Horror', 'Crime', 'Thriller', 'Mystery', 'Supernatural', 'War', 'History'])
+
 export async function chercherTvmaze(recherche: string, signal?: AbortSignal): Promise<Resultat[]> {
   const rep = await json<{ show: Serie }[]>(adresse('https://api.tvmaze.com/search/shows', { q: recherche }), { signal })
   const liste = rep
     .map((r) => r.show)
-    .filter((s) => !s.genres.includes('Anime') && !s.genres.includes('Adult')) // les animés viennent d'AniList
+    .filter((s) => !s.genres.includes('Anime') && (!s.genres.includes('Adult') || s.genres.some((g) => DE_L_ACTION.has(g)))) // les animés viennent d'AniList
     .map((s) =>
       resultat({
         type: 'serie',

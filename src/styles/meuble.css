@@ -127,3 +127,24 @@ input.nom-champ:not([type='radio']) { width: 230px; min-height: 26px; height: 26
 .deco.pendu::before { display: none; }
 .deco.cachee { opacity: 0; pointer-events: none; }
 @media (hover: hover) { .deco:hover { transform: scale(1.04); } .deco.pendu:hover { transform: rotate(4deg); } }
+
+/* ——— un meuble encore vide ——— */
+.meuble-vide > .niche { height: 224px; display: grid; justify-items: center; align-items: end; }
+.meuble-vide .chat { width: 230px; display: block; filter: drop-shadow(0 6px 6px rgb(var(--creux) / 0.45)); }
+.meuble-vide > .planche { height: 40px; --fil: -90px; }
+.meuble-vide > .planche:last-child .planche-chant { border-radius: 0 0 20px 20px; box-shadow: none; }
+.meuble-vide .deco { left: auto; right: 40px; bottom: 0; top: auto; }
+.meuble-vide > .meuble-vide-texte { height: 190px; align-content: center; align-items: center; gap: 18px; color: var(--gravure); text-shadow: var(--gravure-ombre); text-align: center; }
+.meuble-vide-texte h2 { font-size: 24px; }
+.meuble-vide-texte .bouton { text-shadow: none; }
+.meuble-vide-texte p { font-size: 14px; opacity: 0.85; }
+.meuble-vide-texte p a { text-decoration: underline; text-underline-offset: 3px; }
+.bienvenue .meuble-vide-texte { height: 226px; }
+@media (max-width: 760px) {
+  .meuble-vide { border-radius: 0; padding: 0; margin: 0 calc(var(--marge) * -1); }
+  .meuble-vide > .montant { display: none; }
+  .meuble-vide .planche { --g: 0px; --d: 0px; }
+  .meuble-vide > .niche { height: 186px; }
+  .meuble-vide .deco { display: none; }
+  .meuble-vide > .planche:last-child .planche-chant { border-radius: 0; }
+}

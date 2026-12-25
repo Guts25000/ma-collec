@@ -16,7 +16,7 @@
     {
       "identifier": "http:default",
       "allow": [
-        { "url": "https://upload.wikimedia.org/*" },
+        { "url": "https://*.wikimedia.org/*" },
         { "url": "https://api.tvmaze.com/*" },
         { "url": "https://static.tvmaze.com/*" },
         { "url": "https://api.steampowered.com/*" },

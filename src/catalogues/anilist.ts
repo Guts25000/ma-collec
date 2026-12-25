@@ -39,11 +39,14 @@ const FORMATS: Record<string, string> = {
   MANGA: 'Manga', ONE_SHOT: 'One-shot',
 }
 
+/** AniList ne connaît que « Pokemon », sans accent. */
+const sansAccents = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '')
+
 export async function chercherAnilist(type: 'manga' | 'anime', recherche: string, signal?: AbortSignal): Promise<Resultat[]> {
   const rep = await json<{ data?: { Page?: { media?: Media[] } } }>('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query: REQUETE, variables: { q: recherche, type: type.toUpperCase() } }),
+    body: JSON.stringify({ query: REQUETE, variables: { q: sansAccents(recherche), type: type.toUpperCase() } }),
     signal,
   })
   const liste = (rep.data?.Page?.media ?? [])

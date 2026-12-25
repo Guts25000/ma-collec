@@ -5,11 +5,12 @@ import { cleJour } from '../activite'
 import { annoncer } from '../composants/annonces'
 import { AstuceIphone } from '../composants/AstuceIphone'
 import { Jauge } from '../composants/champs'
-import { Chat } from '../composants/Chat'
 import { Defilant } from '../composants/Defilant'
 import { ICONE_TYPE } from '../composants/icones'
+import { Idees } from '../composants/Idees'
 import { Livre } from '../composants/livre/Livre'
 import { menuTitre } from '../composants/menus'
+import { MeubleVide } from '../composants/MeubleVide'
 import { MiniMeuble } from '../composants/MiniMeuble'
 import { Page } from '../composants/Page'
 import { teinteFiche } from '../composants/teintes'
@@ -17,6 +18,7 @@ import { Vignette } from '../composants/Vignette'
 import { useAVenir } from '../donnees/avenir'
 import { modifier, useCollection, useEtageres, useProfil } from '../donnees/collection'
 import { useAffiche, useLogo } from '../donnees/images'
+import { voirApercu } from './Ajouter'
 import { anneeDeRetro, finisEn } from './Retro'
 import { avancer, episodesDeLaSaison, estAuBout, nomStatut, progressionCourte, TYPES, type Titre } from '../modele'
 
@@ -142,22 +144,24 @@ function Pioche({ titres }: { titres: Titre[] }) {
   const cinq = useMemo(() => [...titres].sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 5), [titres.length])
   return (
     <a className="pioche" href="#/tirage">
-      <span className="pioche-livres" aria-hidden="true">{cinq.map((t, i) => <span key={t.id} style={{ '--i': i - (cinq.length - 1) / 2 } as CSSProperties}><Livre t={t} echelle={0.62} face /></span>)}</span>
+      <span className="pioche-livres" aria-hidden="true" style={{ '--n': cinq.length } as CSSProperties}>{cinq.map((t, i) => <span key={t.id} style={{ '--i': i - (cinq.length - 1) / 2 } as CSSProperties}><Livre t={t} echelle={0.62} face /></span>)}</span>
       <span className="pioche-texte"><b>Tu sais pas quoi lancer&nbsp;?</b><span className="doux">{titres.length} titres attendent sur tes étagères.</span></span>
       <span className="bouton fort grand"><Dices aria-hidden="true" /> Choisis pour moi</span>
     </a>
   )
 }
 
+/** La toute première ouverture. */
 function Bienvenue() {
   return (
-    <div className="page bienvenue">
-      <div className="bienvenue-scene"><Chat /><span className="biblio-vide-planche" aria-hidden="true" /></div>
-      <h1>Ta bibliothèque t'attend</h1>
-      <p className="doux">Cherche un film, une série, un jeu, un manga ou un animé. L'affiche, les acteurs et le résumé arrivent tout seuls.</p>
-      <a className="bouton fort grand" href="#/ajouter"><Search aria-hidden="true" /> Chercher un premier titre</a>
-      <p className="petit-texte">Déjà une collec' sur un autre appareil&nbsp;? <a className="lien" href="#/reglages">Relie les deux</a></p>
+    <Page titre="Ma Collec'" className="bienvenue" sousTitre="Tes films, séries, jeux, mangas et animés, rangés comme de vrais livres.">
       <AstuceIphone />
-    </div>
+      <MeubleVide type="film">
+        <h2>Ta bibliothèque t'attend</h2>
+        <a className="bouton fort grand" href="#/ajouter"><Search aria-hidden="true" /> Chercher un premier titre</a>
+        <p>Déjà une collec' sur un autre appareil&nbsp;? <a href="#/reglages">Relie les deux</a></p>
+      </MeubleVide>
+      <Idees type={null} titre="Pour commencer" nombre={21} ouvrir={voirApercu} />
+    </Page>
   )
 }

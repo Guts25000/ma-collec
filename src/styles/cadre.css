@@ -96,3 +96,9 @@
   .annonces { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   .ecran-tirage .barre-bas, .ecran-retro .barre-bas { display: none; }
 }
+
+/* ——— sans carte graphique, pas de flou : les vitres deviennent presque opaques ——— */
+[data-sans-flou] { --verre: color-mix(in srgb, var(--fond-2) 97%, transparent); }
+[data-sans-flou] .page-barre::before { background: color-mix(in srgb, var(--fond) 97%, transparent); }
+[data-sans-flou] .barre-cote { background: color-mix(in srgb, var(--fond-2) 97%, transparent) !important; }
+[data-sans-flou] :is(.verre, .idee-choix, .avancement, .fiche-identite .statuts) { background: rgb(32 32 37 / 0.88); }

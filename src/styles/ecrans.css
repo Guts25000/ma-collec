@@ -58,13 +58,16 @@
 
 .pioche { position: relative; display: flex; align-items: center; gap: 30px; min-height: 148px; padding: 20px 34px 20px 24px; border-radius: 24px; overflow: hidden; background: var(--carte); box-shadow: var(--reflet); transition: background 0.2s; }
 .pioche:hover { background: var(--carte-2); }
-.pioche-livres { position: relative; width: 268px; align-self: stretch; flex: none; }
+.pioche-livres { position: relative; width: calc(100px + (var(--n) - 1) * 42px); align-self: stretch; flex: none; }
 .pioche-livres > span { position: absolute; left: 50%; bottom: -44px; transform-origin: 50% 130%; margin-left: -50px; transform: translateX(calc(var(--i) * 34px)) rotate(calc(var(--i) * 7deg)); transition: transform 0.6s var(--ressort); }
 .pioche:hover .pioche-livres > span { transform: translate(calc(var(--i) * 42px), -10px) rotate(calc(var(--i) * 9deg)); }
 .pioche-texte { flex: 1; display: grid; gap: 4px; }
 .pioche-texte b { font-size: 22px; font-weight: 690; letter-spacing: -0.024em; line-height: 1.2; }
 
-.mini-meubles { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 22px; }
+.mini-meubles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px; }
+.mini-meubles > * { grid-column: span 2; }
+/* les rangées sont toujours pleines : une ou deux par ligne quand trois ne tombent pas juste */
+.mini-meubles:has(> :nth-child(1):last-child) > *, .mini-meubles:has(> :nth-child(2):last-child) > *, .mini-meubles:has(> :nth-child(4):last-child) > *, .mini-meubles:has(> :nth-child(5):last-child) > :nth-child(-n + 2) { grid-column: span 3; }
 .mini-meuble { display: block; padding: 0 8px; border-radius: 14px; overflow: hidden; transition: scale 0.45s var(--ressort); }
 @media (hover: hover) { .mini-meuble:hover { scale: 1.015; } }
 .mini-meuble .corniche { display: block; height: 8px; }
@@ -85,11 +88,6 @@
 .a-venir time { display: flex; align-items: center; gap: 6px; color: var(--doux); font-size: 14px; white-space: nowrap; }
 .a-venir time svg.lucide { width: 16px; height: 16px; }
 
-.bienvenue { align-content: center; justify-items: center; text-align: center; gap: 16px; }
-.bienvenue p { font-size: 17px; max-width: 46ch; }
-.bienvenue .bouton { margin-top: 10px; }
-.bienvenue-scene { width: min(480px, 84vw); margin-bottom: 26px; }
-.chat { display: block; width: min(250px, 56%); margin: 0 auto; }
 .biblio-vide-planche { display: block; height: 22px; border-radius: 3px; background: linear-gradient(180deg, rgb(255 240 220 / 0.42), transparent 3px, transparent 60%, rgb(0 0 0 / 0.35)), url('../bois/noyer.webp') 0 -80px / 1300px; box-shadow: 0 16px 28px -10px rgb(0 0 0 / 0.55); }
 
 /* ——— installer sur iPhone ——— */
@@ -123,6 +121,31 @@
 .ajouter-aide { font-size: 16px; }
 .ajouter-main { color: var(--doux); }
 .derniers { display: grid; gap: 14px; }
+
+/* ——— des classiques à cocher ——— */
+.idees { display: grid; gap: 20px; }
+.idees .titre-section { align-items: center; }
+.idees .titre-section p { margin-top: 3px; font-size: 14px; }
+.idees .titre-section p svg.lucide { width: 15px; height: 15px; vertical-align: -2px; stroke-width: 2.4; color: var(--encre); }
+.idee .affiche { margin-bottom: 9px; }
+.idee > .vignette-bouton { position: relative; }
+/* la barre de verre au bas de la couverture */
+.idee-choix { position: absolute; left: 6px; right: 6px; top: calc(100cqw * var(--rapport, 1.5) - 42px); display: grid; grid-template-columns: 1fr 1fr; height: 36px; border-radius: 10px; overflow: hidden; color: #fff; background: rgb(22 22 26 / 0.56); backdrop-filter: blur(18px) saturate(1.8); -webkit-backdrop-filter: blur(18px) saturate(1.8); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.3), 0 2px 10px rgb(0 0 0 / 0.3); transition: transform 0.45s var(--ressort); }
+.idee-choix button { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12.5px; font-weight: 620; letter-spacing: -0.01em; white-space: nowrap; transition: background 0.15s; }
+.idee-choix button + button { box-shadow: inset 0.5px 0 0 rgb(255 255 255 / 0.22); }
+.idee-choix button:active { background: rgb(255 255 255 / 0.3); }
+.idee-choix svg.lucide { width: 16px; height: 16px; stroke-width: 2.5; }
+@media (hover: hover) { .idee-choix button:hover { background: rgb(255 255 255 / 0.2); } .idee:hover .idee-choix { transform: translateY(-4px); } }
+/* sur une petite couverture, il n'y a la place que pour les icônes */
+@container (max-width: 134px) { .idee-choix button > span { display: none; } .idee-choix svg.lucide { width: 18px; height: 18px; } }
+.idee-choix .choisi { background: var(--ok); }
+.idee-choix .choisi:last-child { background: var(--accent); }
+.idee { animation: idee-arrive 0.45s var(--ressort) backwards; }
+@keyframes idee-arrive { from { opacity: 0; scale: 0.9; } }
+/* choisi : le livre part se ranger */
+.idee.partie { pointer-events: none; }
+.idee.partie > :not(.idee-choix) { opacity: 0.35; transition: opacity 0.25s; }
+.idee.partie { opacity: 0; scale: 0.86; translate: 0 14px; transition: opacity 0.26s 0.34s, scale 0.3s 0.32s, translate 0.3s 0.32s; }
 .resultats { display: grid; gap: 34px; }
 .resultats section { display: grid; gap: 14px; }
 .resultats h2 { display: flex; align-items: center; gap: 10px; }
@@ -157,6 +180,7 @@
 .fiche-identite h1.long { font-size: clamp(30px, 3.5vw, 46px); }
 .fiche-logo { width: auto; max-width: min(460px, 78%); max-height: 168px; object-fit: contain; object-position: 0 100%; margin-bottom: 6px; filter: drop-shadow(0 4px 20px rgb(0 0 0 / 0.5)); }
 .fiche-logo[data-sombre] { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 16px rgb(255 255 255 / 0.7)); }
+.fiche-logo[data-noir] { filter: brightness(0) invert(1) drop-shadow(0 4px 20px rgb(0 0 0 / 0.5)); }
 .fiche-original { font-style: italic; color: var(--doux); }
 .fiche-presentation { font-size: 17px; font-weight: 520; text-wrap: balance; }
 .fiche-genres { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -393,7 +417,8 @@
 .profil-texte .profil-phrase:not([type='radio']) { font-size: 16px; color: var(--doux); }
 .profil-texte p { margin-top: 5px; }
 
-.chiffres-cles { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 14px; }
+.chiffres-cles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (min-width: 1240px) { .chiffres-cles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .chiffres-cles li { display: grid; gap: 3px; padding: 17px 19px; }
 .chiffres-cles b { font-size: 32px; font-weight: 690; letter-spacing: -0.04em; line-height: 1.05; }
 .chiffres-cles small { font-size: 16px; font-weight: 560; color: var(--doux); margin-left: 3px; letter-spacing: -0.02em; }
@@ -568,7 +593,13 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
   .pioche-livres > span { bottom: -34px; }
   .pioche-texte b { font-size: 19px; }
   .pioche .bouton { width: 100%; }
-  .mini-meubles { gap: 16px; }
+  .mini-meubles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .mini-meubles > :nth-child(n):nth-child(n) { grid-column: span 1; }
+  .mini-meubles > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .mini-meuble .planche-chant { padding: 0 12px; font-size: 14px; }
+  .idees .titre-section { flex-wrap: nowrap; }
+  .idees-autres { width: 44px; min-width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+  .idees-autres span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 
   /* sur téléphone, la bibliothèque prend toute la largeur ; la recherche passe sous le titre */
   .onglets-types { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--marge) * -1); padding: 0 var(--marge); }

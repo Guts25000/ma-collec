@@ -1,4 +1,6 @@
 /** Tests de la logique pure (sans écran ni Internet). À lancer avec : npm test */
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { pertinence } from '../src/catalogues/commun'
 import { choisirPage, dateFrancaise, lirePage, paragrapheHistoire, raccourcir } from '../src/catalogues/wikipedia'
@@ -200,5 +202,14 @@ describe('étagères et profil venus de l’extérieur', () => {
     const base = { id: 'x', modifie_le: '2026-12-01T00:00:00.000Z' }
     expect(verifierObjet({ ...base, sorte: 'virus', donnees: {} })).toBeNull()
     expect(verifierObjet({ ...base, sorte: 'profil', donnees: { pseudo: 'Guts', photo: 'javascript:alert(1)' } })?.donnees).toEqual({ pseudo: 'Guts' })
+  })
+})
+
+describe('base de données', () => {
+  // si ce test échoue : remets l'ancien fichier, et écris ton changement dans une nouvelle migration
+  it('garde ses anciennes migrations intactes, sinon les collec\' déjà installées ne s\'ouvrent plus', () => {
+    const empreinte = (f: string) => createHash('sha256').update(readFileSync(`src-tauri/migrations/${f}`, 'utf8').replaceAll('\r\n', '\n')).digest('hex').slice(0, 16)
+    expect(empreinte('1_depart.sql')).toBe('f08e2370ea5d6410')
+    expect(empreinte('2_etageres.sql')).toBe('ed23365bf9ed6822')
   })
 })

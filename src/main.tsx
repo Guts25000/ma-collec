@@ -8,12 +8,14 @@ import { App } from './App'
 import { policesPretes } from './composants/livre/polices'
 import { dansTauri } from './catalogues/http'
 import { ouvrirFeuille } from './composants/fenetre'
+import { verifierLesVitres } from './composants/vitres'
 import { changerReglage, chargerCollection, reglages, tousLesTitres } from './donnees/collection'
 import { enrichirLaCollec } from './donnees/enrichir'
 import { chercherMaj } from './donnees/maj'
 import { demarrerSynchro } from './synchro/moteur'
 
 const racine = createRoot(document.getElementById('racine')!)
+verifierLesVitres()
 
 // les titres sont mesurés pour tenir sur les tranches : il faut d'abord que les écritures soient là
 Promise.all([chargerCollection(), Promise.race([policesPretes(), new Promise((suite) => setTimeout(suite, 1500))])])

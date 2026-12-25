@@ -18,6 +18,8 @@ export interface Resultat {
   page?: string
   /** sa fiche sur Wikidata, qui connaît son numéro Steam */
   wikidata?: string
+  /** il vient de la liste toute faite : on n'a que son nom, son année et son image */
+  classique?: boolean
 }
 
 export const resultat = (r: Omit<Resultat, 'cle'>): Resultat => ({

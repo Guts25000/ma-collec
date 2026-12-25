@@ -42,7 +42,7 @@ export async function chercherSteam(recherche: string, signal?: AbortSignal): Pr
       const resume = j.basic_info?.short_description?.trim() || null
       return resultat({
         type: 'jeu',
-        titre: j.name,
+        titre: j.name.replace(/[®™©]/g, '').replace(/\s+/g, ' ').trim(),
         annee: date?.slice(0, 4) ?? null,
         affiche: image(j.assets?.library_capsule),
         precision: j.basic_info?.developers?.[0]?.name,

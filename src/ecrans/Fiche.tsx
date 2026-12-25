@@ -110,7 +110,7 @@ function FicheOuverte({ t, modifierInfos }: { t: Titre; modifierInfos: () => voi
           <input ref={champFond} hidden type="file" id="fiche-fond" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void imageVersAffiche(f, 1600).then((fond) => changer({ fond })).catch(() => annoncer("Cette image n'a pas pu être lue. Essaie avec un JPG ou un PNG.")) }} />
         </div>
         <div className="fiche-identite">
-          {logo && t.logo ? <><img className="fiche-logo" src={logo.src} alt="" style={{ aspectRatio: `${logo.l} / ${logo.h}` }} data-sombre={logo.clarte < 0.35 || undefined} /><h1 className="invisible">{t.titre}</h1></> : <h1 className={t.titre.length > 34 ? 'long' : ''}>{t.titre}</h1>}
+          {logo && t.logo ? <><img className="fiche-logo" src={logo.src} alt="" style={{ aspectRatio: `${logo.l} / ${logo.h}` }} data-sombre={logo.clarte < 0.35 || undefined} data-noir={logo.clarte < 0.14 || undefined} /><h1 className="invisible">{t.titre}</h1></> : <h1 className={t.titre.length > 34 ? 'long' : ''}>{t.titre}</h1>}
           {t.titre_original && t.titre_original !== t.titre && <p className="fiche-original" lang="en">{t.titre_original}</p>}
           <p className="fiche-presentation">{presentation(t)}</p>
           {t.genres.length > 0 && <ul className="fiche-genres" aria-label="Genres">{t.genres.map((g) => <li key={g}>{g}</li>)}</ul>}
