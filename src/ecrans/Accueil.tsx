@@ -1,5 +1,5 @@
 /** L'accueil : ce que tu as en cours, quoi lancer ce soir, tes bibliothèques, ce qui sort bientôt. */
-import { CalendarClock, Dices, Plus, Search } from 'lucide-react'
+import { CalendarClock, Dices, Play, Plus, Search } from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
 import { cleJour } from '../activite'
 import { annoncer } from '../composants/annonces'
@@ -17,6 +17,7 @@ import { Vignette } from '../composants/Vignette'
 import { useAVenir } from '../donnees/avenir'
 import { modifier, useCollection, useEtageres, useProfil } from '../donnees/collection'
 import { useAffiche, useLogo } from '../donnees/images'
+import { anneeDeRetro, finisEn } from './Retro'
 import { avancer, episodesDeLaSaison, estAuBout, nomStatut, progressionCourte, TYPES, type Titre } from '../modele'
 
 const recents = (champ: 'modifie_le' | 'ajoute_le' | 'fini_le') => (a: Titre, b: Titre) => (b[champ] ?? '').localeCompare(a[champ] ?? '')
@@ -31,6 +32,7 @@ export function Accueil() {
 
   if (!titres.length) return <Bienvenue />
 
+  const annee = anneeDeRetro()
   const h = new Date().getHours()
   const salut = `${h >= 18 || h < 5 ? 'Bonsoir' : 'Salut'}${profil.pseudo ? ` ${profil.pseudo}` : ''}`
 
@@ -44,6 +46,8 @@ export function Accueil() {
           <Defilant nom="Reprendre" className="reprises">{enCours.map((t) => <Reprise key={t.id} t={t} />)}</Defilant>
         </section>
       )}
+
+      {annee && finisEn(titres, annee).length > 2 && <AnnonceRetro annee={annee} titres={finisEn(titres, annee)} />}
 
       {aFaire.length > 1 && <Pioche titres={aFaire} />}
 
@@ -118,6 +122,18 @@ function Reprise({ t }: { t: Titre }) {
       </a>
       {place && !estAuBout(t) && <button className="rond verre" onClick={() => void plusUn()} aria-label={`${t.titre} : avancer d'un`} title={t.type === 'jeu' ? 'Une heure de plus' : t.type === 'manga' ? 'Un tome de plus' : 'Un épisode de plus'}><Plus aria-hidden="true" /></button>}
     </div>
+  )
+}
+
+/** En décembre et en janvier : le résumé de l'année. */
+function AnnonceRetro({ annee, titres }: { annee: number; titres: Titre[] }) {
+  const meilleur = [...titres].sort((a, b) => (b.note ?? 0) - (a.note ?? 0))[0]
+  return (
+    <a className="annonce-retro" href={`#/retro/${annee}`} style={teinteFiche(meilleur)}>
+      <span className="annonce-retro-annee" aria-hidden="true">{annee}</span>
+      <span className="annonce-retro-texte"><b>Ta rétro {annee} est prête</b><span>{titres.length} titres finis, ton podium, ton mois le plus chargé…</span></span>
+      <span className="bouton verre grand"><Play aria-hidden="true" /> Regarder</span>
+    </a>
   )
 }
 

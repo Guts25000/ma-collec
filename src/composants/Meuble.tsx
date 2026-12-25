@@ -39,6 +39,22 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
     return () => o.disconnect()
   }, [])
 
+  // seules les rangées proches de l'écran sont dessinées : une énorme collec' reste fluide
+  const [fenetre, setFenetre] = useState<[number, number]>([-600, 2400])
+  useEffect(() => {
+    const el = boiteRef.current!, scene = el.closest('.scene')!
+    const mesurer = () => {
+      const haut = Math.floor((scene.getBoundingClientRect().top - el.getBoundingClientRect().top) / 300) * 300 - 600
+      const bas = haut + scene.clientHeight + 1500
+      setFenetre((f) => (f[0] === haut && f[1] === bas ? f : [haut, bas]))
+    }
+    mesurer()
+    scene.addEventListener('scroll', mesurer, { passive: true })
+    addEventListener('resize', mesurer)
+    return () => { scene.removeEventListener('scroll', mesurer); removeEventListener('resize', mesurer) }
+  }, [])
+  const proche = (y: number, h: number) => y + h > fenetre[0] && y < fenetre[1]
+
   const petit = largeur < 600
   const k = TAILLES[style.taille] * (petit ? 0.8 : 1)
   const cote = petit ? 9 : 26
@@ -250,6 +266,7 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
         {largeur > 0 && plan.etages.map(({ e, d, haut, x, l, ligne, rangees, niche, pas }, i) => (
           <section key={e.id} className={`etagere ${glisse?.cible?.etagere === e.id ? 'visee' : ''} ${x > 0 ? 'suivante' : ''}`} aria-label={e.nom} style={{ transform: `translate(${x}px, ${haut}px)`, width: l, height: rangees * pas, '--x': `${-x}px` } as CSSProperties}>
             {Array.from({ length: rangees }, (_, r) => {
+              if (!proche(haut + r * pas, pas)) return null
               const info = montre && d.places.find((p) => p.id === montre.id)?.rang === r ? montre : null
               return (
                 <div key={r} className="rangee-bois" style={{ top: r * pas, '--fil': `${-(ligne * 137 + r * 211) % 700}px` } as CSSProperties}>
@@ -270,6 +287,7 @@ export function Meuble({ type, titres, cherche }: { type: TypeOeuvre; titres: Ti
             {d.trou && <span className="trou" style={{ width: d.trou.l, height: d.trou.h, transform: `translate(${cote + d.trou.x}px, ${d.trou.rang * pas + niche - d.trou.h}px)` }} />}
             <ul className="livres">
               {d.places.map((p) => {
+                if (!proche(haut + p.rang * pas, pas) && survole !== p.id) return null
                 const t = parId.get(p.id)!
                 const face = t.de_face ?? e.face
                 return (

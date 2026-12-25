@@ -94,5 +94,5 @@
   .scene[data-defile] .page-barre::before { inset: calc(env(safe-area-inset-top, 0px) * -1) 0 -1px; }
   .page-petit { max-width: 46vw; font-size: 16.5px; }
   .annonces { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
-  .ecran-tirage .barre-bas { display: none; }
+  .ecran-tirage .barre-bas, .ecran-retro .barre-bas { display: none; }
 }

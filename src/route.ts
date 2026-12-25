@@ -1,7 +1,7 @@
 /** La navigation entre écrans, avec l'adresse après le # : #/biblio/film, #/fiche/123… (le bouton Retour marche tout seul). */
 import { boite, useBoite } from './donnees/etat'
 
-const ECRANS = ['accueil', 'biblio', 'collec', 'ajouter', 'fiche', 'calendrier', 'compte', 'reglages', 'tirage'] as const
+const ECRANS = ['accueil', 'biblio', 'collec', 'ajouter', 'fiche', 'calendrier', 'compte', 'reglages', 'tirage', 'retro'] as const
 export type Ecran = (typeof ECRANS)[number]
 export interface Route { ecran: Ecran; detail: string; sens: 'avance' | 'recule' }
 

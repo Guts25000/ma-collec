@@ -1,5 +1,5 @@
 /** Ton compte : pseudo, photo, top 5, chiffres et activité. */
-import { Camera, ImagePlus, Settings, Trash2 } from 'lucide-react'
+import { Camera, ImagePlus, Play, Settings, Trash2 } from 'lucide-react'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { activites, cleJour, ilYA, raconter } from '../activite'
 import { imageVersAffiche } from '../composants/actions'
@@ -13,10 +13,13 @@ import { Page } from '../composants/Page'
 import { changerProfil, useCollection, useProfil } from '../donnees/collection'
 import { NOM_TYPE, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { LigneJour } from './Calendrier'
+import { finisEn } from './Retro'
 
 export function Compte() {
   const titres = useCollection()
   const profil = useProfil()
+  // une rétro pour chaque année où au moins trois titres ont été finis
+  const annees = useMemo(() => [...new Set(titres.flatMap((t) => (t.fini_le ? new Date(t.fini_le).getFullYear() : [])))].filter((a) => finisEn(titres, a).length > 2).sort((a, b) => b - a), [titres])
   const depuis = useMemo(() => titres.reduce<string | null>((m, t) => (!m || t.ajoute_le < m ? t.ajoute_le : m), null), [titres])
 
   async function choisirPhoto(fichier: File | undefined, quoi: 'photo' | 'couverture') {
@@ -57,6 +60,7 @@ export function Compte() {
       </header>
 
       <Chiffres titres={titres} />
+      {annees.length > 0 && <p className="retros">{annees.map((a) => <a key={a} className="puce" href={`#/retro/${a}`}><span><Play aria-hidden="true" /> Rétro {a}</span></a>)}</p>}
       <Top titres={titres} />
       <div className="compte-colonnes">
         <Activite titres={titres} />

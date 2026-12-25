@@ -17,6 +17,7 @@ import { Collec } from './ecrans/Collec'
 import { Compte } from './ecrans/Compte'
 import { Fiche } from './ecrans/Fiche'
 import { Reglages } from './ecrans/Reglages'
+import { Retro } from './ecrans/Retro'
 import { Tirage } from './ecrans/Tirage'
 import { NOM_TYPE, TYPES, type TypeOeuvre } from './modele'
 import { aller, useRoute, type Ecran } from './route'
@@ -58,6 +59,7 @@ export function App() {
         {route.ecran === 'compte' && <Compte />}
         {route.ecran === 'reglages' && <Reglages />}
         {route.ecran === 'tirage' && <Tirage />}
+        {route.ecran === 'retro' && <Retro key={route.detail} annee={Number(route.detail) || new Date().getFullYear()} />}
       </main>
       <Ascenseur scene={scene} />
       <BarreBas ecran={route.ecran} />
@@ -94,7 +96,7 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
     <nav className="barre-cote" aria-label="Menu">
       <p className="logo"><img src="./icone.png" alt="" /> Ma Collec'</p>
       <ul>
-        <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage'} />
+        <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage' || ecran === 'retro'} />
         <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />
         <Lien adresse="#/calendrier" nom="Calendrier" Icone={CalendarDays} actif={ecran === 'calendrier'} />
       </ul>
@@ -118,7 +120,7 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
 function BarreBas({ ecran }: { ecran: Ecran }) {
   const biblio = useBoite(derniereBiblio)
   const onglets: [string, string, LucideIcon, Ecran[]][] = [
-    ['#/', 'Accueil', House, ['accueil', 'tirage']],
+    ['#/', 'Accueil', House, ['accueil', 'tirage', 'retro']],
     [`#/biblio/${biblio}`, 'Étagères', Library, ['biblio', 'collec', 'fiche']],
     ['#/ajouter', 'Ajouter', Plus, ['ajouter']],
     ['#/calendrier', 'Calendrier', CalendarDays, ['calendrier']],
