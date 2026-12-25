@@ -1,0 +1,33 @@
+# Branche temporaire : fabrique la liste des classiques proposés dans « Ajouter »
+name: Liste des classiques
+on:
+  push:
+    branches: [essais]
+    paths: ['idees/**', '.github/workflows/idees.yml']
+permissions:
+  contents: read
+concurrency:
+  group: idees
+  cancel-in-progress: true
+jobs:
+  idees:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: code
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: cd code && npm ci && (npx vite --port 1420 > ../vite.log 2>&1 &) && sleep 4
+      - run: cd idees && npm init -y > /dev/null && npm i playwright && npx playwright install --with-deps chromium && node generer.mjs
+        timeout-minutes: 25
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: classiques
+          path: |
+            idees/classiques.json
+            idees/rapport.txt
