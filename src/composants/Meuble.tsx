@@ -7,7 +7,7 @@
  */
 import { ChevronDown, ChevronUp, Ellipsis, Plus } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { changerEtagere, creerEtagere, modifier, useMeuble } from '../donnees/collection'
 import { avancer, annee, estAuBout, NOM_TYPE, nomStatut, progressionMini, type Titre, type TypeOeuvre } from '../modele'
 import { useBoite } from '../donnees/etat'
@@ -57,9 +57,11 @@ export function Meuble({ type, titres, etageres: visibles, contenu, vraies, repl
       setFenetre((f) => (f[0] === haut && f[1] === bas ? f : [haut, bas]))
     }
     mesurer()
-    scene.addEventListener('scroll', mesurer, { passive: true })
+    // tout de suite, sans attendre le prochain dessin : sinon un grand saut montre un meuble vide sur un appareil lent
+    const defiler = () => flushSync(mesurer)
+    scene.addEventListener('scroll', defiler, { passive: true })
     addEventListener('resize', mesurer)
-    return () => { scene.removeEventListener('scroll', mesurer); removeEventListener('resize', mesurer) }
+    return () => { scene.removeEventListener('scroll', defiler); removeEventListener('resize', mesurer) }
   }, [])
   const proche = (y: number, h: number) => y + h > fenetre[0] && y < fenetre[1]
 
