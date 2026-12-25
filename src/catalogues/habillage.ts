@@ -90,11 +90,11 @@ export async function autresImages(t: Titre, cleTmdb: string | null, signal?: Ab
       return images.filter((i) => i.type === 'poster').flatMap((i) => i.resolutions.original?.url ?? []).slice(0, 18)
     }
     case 'anilist': {
-      const m = await anilist<{ idMal: number | null; coverImage: { extraLarge: string } }>('query ($id: Int) { Media(id: $id) { idMal coverImage { extraLarge } } }', id, signal)
+      const m = await anilist<{ idMal: number | null; coverImage: { extraLarge: string }; relations: { nodes: { type: string; coverImage: { extraLarge: string } }[] } }>('query ($id: Int) { Media(id: $id) { idMal coverImage { extraLarge } relations { nodes { type coverImage { extraLarge } } } } }', id, signal)
       const mal = m?.idMal
-        ? await json<{ data: { jpg: { large_image_url: string } }[] }>(`https://api.jikan.moe/v4/${t.type === 'manga' ? 'manga' : 'anime'}/${m.idMal}/pictures`, { signal }).catch(() => ({ data: [] }))
+        ? await json<{ data: { jpg: { large_image_url: string } }[] }>(`https://api.jikan.moe/v4/${t.type === 'manga' ? 'manga' : 'anime'}/${m.idMal}/pictures`, { signal, delai: 7000 }).catch(() => ({ data: [] }))
         : { data: [] }
-      return [...(m ? [m.coverImage.extraLarge] : []), ...mal.data.map((i) => i.jpg.large_image_url)].slice(0, 18)
+      return [...(m ? [m.coverImage.extraLarge] : []), ...mal.data.map((i) => i.jpg.large_image_url), ...(m?.relations.nodes ?? []).map((n) => n.coverImage.extraLarge)].filter((u, i, l) => l.indexOf(u) === i).slice(0, 24)
     }
     case 'steam':
       return [steam(id, 'library_600x900_2x.jpg'), ...(await jaquetteWikipedia([t.titre], signal).catch(() => []))]

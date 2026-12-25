@@ -1,8 +1,8 @@
 /** Chercher un titre dans les catalogues et l'ajouter, ou l'ajouter à la main. */
-import { ArrowLeft, Check, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Check, ImagePlus, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chercher, completer, identifier, retrouver, type Resultat } from '../catalogues'
-import { ajouterVite, enregistrer } from '../composants/ajout'
+import { ajouterVite, enregistrer, gardeImage } from '../composants/ajout'
 import { annoncer } from '../composants/annonces'
 import { ChoixStatut, depuisJour } from '../composants/champs'
 import { couleursDeLAffiche } from '../composants/couleurs'
@@ -14,6 +14,10 @@ import { Page } from '../composants/Page'
 import { Resume } from '../composants/Resume'
 import { ouvrirMenu } from '../composants/menu'
 import { ICONE_STATUT } from '../composants/menus'
+import { ICONE_TYPE } from '../composants/icones'
+import { TAILLES_CATALOGUE } from '../catalogues/tailles'
+import { changerImageResultat } from '../cartes/autresImages'
+import { useImagesChoisies } from '../donnees/imagesChoisies'
 import { teinteFiche } from '../composants/teintes'
 import { Affiche, Vignette } from '../composants/Vignette'
 import { ajouter, trouverSemblable, useCollection, useReglage } from '../donnees/collection'
@@ -34,9 +38,17 @@ export function chercherPourAjouter(texte: string) {
 }
 
 /** Ouvre l'aperçu d'un titre avant de l'ajouter. */
-export function voirApercu(r: Resultat) {
+export function voirApercu(r: Resultat, adresse = '#/ajouter/apercu') {
   choisi.changer(r)
-  aller('#/ajouter/apercu')
+  aller(adresse)
+}
+/** L'aperçu par-dessus un autre écran (le catalogue). */
+export function ApercuOuvert() {
+  const r = useBoite(choisi)
+  const choisie = useImagesChoisies().get(r?.cle ?? '')
+  // une image changée depuis l'aperçu se voit tout de suite, et suit le titre dans la collec'
+  const avecImage = useMemo(() => r && (choisie && choisie !== r.affiche ? { ...r, affiche: choisie, infos: { ...r.infos, affiche: choisie, affiche_origine: r.infos.affiche_origine ?? r.infos.affiche ?? null } } : r), [r, choisie])
+  return avecImage && <Apercu r={avecImage} changer={() => changerImageResultat(avecImage)} />
 }
 
 export function Ajouter({ detail }: { detail: string }) {
@@ -85,6 +97,7 @@ export function Ajouter({ detail }: { detail: string }) {
       {cherche.length < 2 ? (
         <>
           <p className="ajouter-aide doux">Tape un nom&nbsp;: films, séries, jeux, mangas et animés sont fouillés en même temps.</p>
+          <VersCatalogue />
           {derniers.length > 0 && <section className="derniers"><h2>Tes derniers ajouts</h2><Defilant nom="Tes derniers ajouts" className="rangee">{derniers.map((t) => <Vignette key={t.id} t={t} avecType />)}</Defilant></section>}
           <Idees key={type ?? 'tout'} type={type} titre="Pour remplir tes étagères" ouvrir={voirApercu} />
         </>
@@ -98,6 +111,18 @@ export function Ajouter({ detail }: { detail: string }) {
 
       {detail === 'apercu' && apercu && <Apercu r={apercu} />}
     </Page>
+  )
+}
+
+/** Pas besoin de se rappeler des noms : on se balade. */
+export function VersCatalogue() {
+  return (
+    <section className="derniers">
+      <h2>Te balader dans le catalogue</h2>
+      <nav className="vers-catalogue" aria-label="Catalogues">
+        {TYPES.map((t) => { const Icone = ICONE_TYPE[t]; return <a key={t} href={`#/catalogue/${t}`} data-type={t}><Icone aria-hidden="true" /><b>{NOM_TYPE[t].plusieurs}</b><span>{TAILLES_CATALOGUE[t]}</span></a> })}
+      </nav>
+    </section>
   )
 }
 
@@ -187,7 +212,7 @@ function Carte({ r }: { r: Resultat }) {
 }
 
 /** La fiche avant ajout : tu vérifies que c'est le bon, puis tu choisis où le ranger. */
-function Apercu({ r }: { r: Resultat }) {
+function Apercu({ r, changer }: { r: Resultat; changer?: () => void }) {
   const boite = useRef<HTMLDialogElement>(null)
   const cleTmdb = useReglage('tmdb_cle')
   const [infos, setInfos] = useState<Partial<Titre> | null>(null)
@@ -202,7 +227,7 @@ function Apercu({ r }: { r: Resultat }) {
     const entier = r.classique ? retrouver(r, cleTmdb, coupure.signal) : identifier(r)
     entier.then(async (x) => ({ ...(r.classique ? x.infos : {}), ...(await completer(x, cleTmdb, coupure.signal).catch(() => ({}))) }))
       .catch(() => ({}))
-      .then((i) => { if (!coupure.signal.aborted) setInfos(i) })
+      .then((i) => { if (!coupure.signal.aborted) setInfos(gardeImage(r, i)) })
     if (r.affiche) void couleursDeLAffiche(r.affiche).then((c) => { if (!coupure.signal.aborted) setCouleurs(c) })
     return () => coupure.abort()
   }, [r, cleTmdb])
@@ -222,7 +247,7 @@ function Apercu({ r }: { r: Resultat }) {
       onClick={(e) => { if (e.target === e.currentTarget) retour('#/ajouter') }}>
       <div className="apercu-contenu">
         <button className="rond verre fermer" onClick={() => retour('#/ajouter')} aria-label="Fermer"><X aria-hidden="true" /></button>
-        <div className="apercu-livre"><GrandLivre key={r.cle} t={{ ...t, affiche: r.affiche }} hauteur={286} /></div>
+        <div className="apercu-livre"><GrandLivre key={r.cle} t={{ ...t, affiche: r.affiche }} hauteur={286} />{changer && <button className="bouton verre" onClick={changer}><ImagePlus aria-hidden="true" /> Changer l'image</button>}</div>
         <div className="apercu-texte">
           <h2>{t.titre}</h2>
           <p className="apercu-info">{presentation(t)}</p>

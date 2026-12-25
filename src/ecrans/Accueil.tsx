@@ -1,5 +1,5 @@
 /** L'accueil : ce que tu as en cours, quoi lancer ce soir, tes bibliothèques, ce qui sort bientôt. */
-import { CalendarClock, Dices, Play, Plus, Search } from 'lucide-react'
+import { CalendarDays, CalendarClock, Dices, Play, Plus, Search } from 'lucide-react'
 import { useMemo, type CSSProperties } from 'react'
 import { cleJour } from '../activite'
 import { annoncer } from '../composants/annonces'
@@ -12,6 +12,10 @@ import { Livre } from '../composants/livre/Livre'
 import { menuTitre } from '../composants/menus'
 import { MeubleVide } from '../composants/MeubleVide'
 import { MiniMeuble } from '../composants/MiniMeuble'
+import { useNombrePrets } from '../cartes/album'
+import { CartePenchee } from '../cartes/Carte'
+import { lancerBooster } from '../cartes/Ouverture'
+import { Paquet } from '../cartes/Paquet'
 import { Page } from '../composants/Page'
 import { teinteFiche } from '../composants/teintes'
 import { Vignette } from '../composants/Vignette'
@@ -23,6 +27,19 @@ import { anneeDeRetro, finisEn } from './Retro'
 import { avancer, episodesDeLaSaison, estAuBout, nomStatut, progressionCourte, TYPES, type Titre } from '../modele'
 
 const recents = (champ: 'modifie_le' | 'ajoute_le' | 'fini_le') => (a: Titre, b: Titre) => (b[champ] ?? '').localeCompare(a[champ] ?? '')
+
+/** Des boosters attendent : on peut en ouvrir un d'ici. */
+function BoostersPrets() {
+  const n = useNombrePrets()
+  if (!n) return null
+  return (
+    <section className="boosters-prets">
+      <button onClick={() => void lancerBooster()} aria-label="Ouvrir un booster"><CartePenchee force={12}><Paquet n={n} /></CartePenchee></button>
+      <div><h2>{n > 1 ? `${n} boosters t'attendent` : 'Un booster t’attend'}</h2><p>Six cartes dedans : des œuvres, des persos, des objets, des lieux.</p></div>
+      <span className="boutons"><button className="bouton fort" onClick={() => void lancerBooster()}>Ouvrir</button><a className="bouton" href="#/boosters">Voir l'album</a></span>
+    </section>
+  )
+}
 
 export function Accueil() {
   const titres = useCollection()
@@ -40,8 +57,9 @@ export function Accueil() {
 
   return (
     <Page titre={salut} className="accueil" sousTitre={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}
-      actions={<a className="bouton" href="#/ajouter"><Search aria-hidden="true" /> Ajouter un titre</a>}>
+      actions={<><a className="rond seul-tel" href="#/calendrier" aria-label="Calendrier"><CalendarDays aria-hidden="true" /></a><a className="bouton" href="#/ajouter"><Search aria-hidden="true" /> Ajouter un titre</a></>}>
       <AstuceIphone />
+      <BoostersPrets />
       {enCours.length > 0 && (
         <section>
           <h2>Reprendre</h2>

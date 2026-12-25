@@ -8,7 +8,7 @@ import type { Titre } from '../modele'
 /** Ce qui n'est pas un titre mais qui voyage aussi d'un appareil à l'autre : étagères, profil, décor. */
 export interface Objet {
   id: string
-  sorte: 'etagere' | 'profil' | 'meuble'
+  sorte: 'etagere' | 'profil' | 'meuble' | 'carte' | 'boosters' | 'image'
   donnees: Record<string, unknown>
   modifie_le: string
   supprime: boolean

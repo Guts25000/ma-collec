@@ -175,6 +175,10 @@ async function imagesDePages(base: string, titres: string[], taille: number, lic
   return resultat
 }
 
+/** Les affiches de plusieurs pages anglaises d'un coup (50 au plus). */
+export const affichesAnglaises = async (pages: string[]): Promise<Map<string, string>> =>
+  new Map([...(await visuelsAnglais(pages))].flatMap(([t, v]) => (v.affiche ? [[t, v.affiche] as const] : [])))
+
 /** L'image en tête des pages anglaises : une affiche, une boîte de jeu en largeur, ou juste un logo dessiné. */
 async function visuelsAnglais(titres: string[], signal?: AbortSignal): Promise<Map<string, { affiche?: string; logo?: string; annee: string | null }>> {
   const visuels = new Map<string, { affiche?: string; logo?: string; annee: string | null }>()

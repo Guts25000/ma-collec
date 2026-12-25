@@ -19,7 +19,7 @@ function relaisDev(): Plugin {
         }
         const morceaux: Buffer[] = []
         for await (const m of req) morceaux.push(m as Buffer)
-        const entetes: Record<string, string> = { 'User-Agent': 'MaCollec/2.0 (https://github.com/Guts25000/ma-collec)' }
+        const entetes: Record<string, string> = { 'User-Agent': 'MaCollec/3.0 (https://github.com/Guts25000/ma-collec)' }
         for (const nom of ['content-type', 'accept', 'authorization', 'apikey', 'prefer']) {
           const v = req.headers[nom]
           if (typeof v === 'string') entetes[nom] = v

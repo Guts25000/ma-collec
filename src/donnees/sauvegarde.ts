@@ -22,11 +22,11 @@ export function creerSauvegarde(): string {
 export function verifierObjet(brut: unknown): Objet | null {
   if (!brut || typeof brut !== 'object') return null
   const x = brut as Record<string, unknown>
-  if (typeof x.id !== 'string' || !['etagere', 'profil', 'meuble'].includes(String(x.sorte))) return null
+  if (typeof x.id !== 'string' || !['etagere', 'profil', 'meuble', 'carte', 'boosters', 'image'].includes(String(x.sorte))) return null
   if (!x.donnees || typeof x.donnees !== 'object' || Number.isNaN(Date.parse(String(x.modifie_le)))) return null
   // les images d'un profil doivent être de vraies images, pas une adresse piégée
   const donnees = Object.fromEntries(
-    Object.entries(x.donnees).filter(([c, v]) => !['photo', 'couverture'].includes(c) || v === null || /^(data:image\/|https:\/\/)/i.test(String(v))),
+    Object.entries(x.donnees).filter(([c, v]) => !['photo', 'couverture', 'image'].includes(c) || v === null || /^(data:image\/|https:\/\/)/i.test(String(v))),
   )
   return { id: x.id, sorte: x.sorte as Objet['sorte'], donnees, modifie_le: new Date(String(x.modifie_le)).toISOString(), supprime: x.supprime === true }
 }

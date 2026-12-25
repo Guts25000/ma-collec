@@ -1,4 +1,4 @@
-import { CalendarDays, CircleUserRound, House, LayoutGrid, Library, Plus, RefreshCw, Search, Settings, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleUserRound, Compass, GalleryVerticalEnd, House, LayoutGrid, Library, Plus, RefreshCw, Search, Settings, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { dansTauri } from './catalogues/http'
 import { Annonces, annulerLeDernier } from './composants/annonces'
@@ -8,12 +8,16 @@ import { Feuilles } from './composants/Feuilles'
 import { ICONE_TYPE } from './composants/icones'
 import { MenuFlottant } from './composants/menu'
 import { ouvrirRecherche, Recherche } from './composants/Recherche'
+import { useNombrePrets } from './cartes/album'
+import { Ouverture } from './cartes/Ouverture'
 import { useCollection, useProfil, useReglage } from './donnees/collection'
 import { useBoite } from './donnees/etat'
 import { Accueil } from './ecrans/Accueil'
 import { Ajouter } from './ecrans/Ajouter'
 import { Bibliotheque, derniereBiblio } from './ecrans/Bibliotheque'
+import { Boosters } from './ecrans/Boosters'
 import { Calendrier } from './ecrans/Calendrier'
+import { Catalogue, dernierCatalogue } from './ecrans/Catalogue'
 import { Collec } from './ecrans/Collec'
 import { Compte } from './ecrans/Compte'
 import { Fiche } from './ecrans/Fiche'
@@ -31,7 +35,7 @@ export function App() {
   useRaccourcis()
 
   // chaque écran retrouve sa position quand on y revient
-  const ecranCle = route.ecran === 'ajouter' && route.detail === 'apercu' ? 'ajouter/' : `${route.ecran}/${route.detail}`
+  const ecranCle = `${route.ecran}/${route.detail.replace(/\/?apercu$/, '')}`
   const positions = useRef(new Map<string, number>())
   useLayoutEffect(() => {
     const el = scene.current!
@@ -45,7 +49,8 @@ export function App() {
     return () => el.removeEventListener('scroll', suivre)
   }, [ecranCle])
 
-  const type = TYPES.includes(route.detail as TypeOeuvre) ? (route.detail as TypeOeuvre) : 'film'
+  const [debut] = route.detail.split('/')
+  const type = TYPES.includes(debut as TypeOeuvre) ? (debut as TypeOeuvre) : 'film'
 
   return (
     <div className={`appli ecran-${route.ecran}`}>
@@ -54,6 +59,8 @@ export function App() {
         {route.ecran === 'accueil' && <Accueil />}
         {route.ecran === 'biblio' && <Bibliotheque key={type} type={type} />}
         {route.ecran === 'collec' && <Collec />}
+        {route.ecran === 'catalogue' && <Catalogue key={type} type={type} apercu={route.detail.endsWith('/apercu')} />}
+        {route.ecran === 'boosters' && <Boosters />}
         {route.ecran === 'ajouter' && <Ajouter detail={route.detail} />}
         {route.ecran === 'fiche' && <Fiche key={route.detail} id={route.detail} />}
         {route.ecran === 'calendrier' && <Calendrier />}
@@ -66,17 +73,18 @@ export function App() {
       <BarreBas ecran={route.ecran} />
       <Feuilles />
       <Recherche />
+      <Ouverture />
       <MenuFlottant />
       <Annonces />
     </div>
   )
 }
 
-function Lien({ adresse, nom, Icone, actif, type, nombre }: { adresse: string; nom: string; Icone: LucideIcon; actif: boolean; type?: TypeOeuvre; nombre?: number }) {
+function Lien({ adresse, nom, Icone, actif, type, nombre, pastille }: { pastille?: number; adresse: string; nom: string; Icone: LucideIcon; actif: boolean; type?: TypeOeuvre; nombre?: number }) {
   return (
     <li>
       <a href={adresse} data-type={type} aria-current={actif ? 'page' : undefined}>
-        <Icone aria-hidden="true" /><span>{nom}</span>{!!nombre && <i className="chiffres">{nombre}</i>}
+        <Icone aria-hidden="true" /><span>{nom}</span>{!!nombre && <i className="chiffres">{nombre}</i>}{!!pastille && <i className="pastille">{pastille}</i>}
       </a>
     </li>
   )
@@ -86,6 +94,8 @@ function Lien({ adresse, nom, Icone, actif, type, nombre }: { adresse: string; n
 function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
   const titres = useCollection()
   const profil = useProfil()
+  const prets = useNombrePrets()
+  const typeCatalogue = useBoite(dernierCatalogue)
   const nombres = useMemo(() => {
     const n = Object.fromEntries(TYPES.map((t) => [t, 0])) as Record<TypeOeuvre, number>
     for (const t of titres) n[t.type]++
@@ -101,6 +111,8 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
       <ul>
         <Lien adresse="#/" nom="Accueil" Icone={House} actif={ecran === 'accueil' || ecran === 'tirage' || ecran === 'retro'} />
         <Lien adresse="#/ajouter" nom="Ajouter" Icone={Plus} actif={ecran === 'ajouter'} />
+        <Lien adresse={`#/catalogue/${typeCatalogue}`} nom="Catalogue" Icone={Compass} actif={ecran === 'catalogue'} />
+        <Lien adresse="#/boosters" nom="Boosters" Icone={GalleryVerticalEnd} actif={ecran === 'boosters'} pastille={prets} />
         <Lien adresse="#/calendrier" nom="Calendrier" Icone={CalendarDays} actif={ecran === 'calendrier'} />
       </ul>
       <h2 id="menu-biblio">Bibliothèques</h2>
@@ -122,17 +134,18 @@ function BarreCote({ ecran, detail }: { ecran: Ecran; detail: string }) {
 /** Sur iPhone : la barre d'onglets flottante. */
 function BarreBas({ ecran }: { ecran: Ecran }) {
   const biblio = useBoite(derniereBiblio)
+  const prets = useNombrePrets()
   const onglets: [string, string, LucideIcon, Ecran[]][] = [
-    ['#/', 'Accueil', House, ['accueil', 'tirage', 'retro']],
+    ['#/', 'Accueil', House, ['accueil', 'tirage', 'retro', 'calendrier']],
     [`#/biblio/${biblio}`, 'Étagères', Library, ['biblio', 'collec', 'fiche']],
-    ['#/ajouter', 'Ajouter', Plus, ['ajouter']],
-    ['#/calendrier', 'Calendrier', CalendarDays, ['calendrier']],
+    ['#/ajouter', 'Ajouter', Plus, ['ajouter', 'catalogue']],
+    ['#/boosters', 'Boosters', GalleryVerticalEnd, ['boosters']],
     ['#/compte', 'Compte', CircleUserRound, ['compte', 'reglages']],
   ]
   return (
     <nav className="barre-bas" aria-label="Menu">
       {onglets.map(([adresse, nom, Icone, ecrans]) => (
-        <a key={nom} href={adresse} aria-current={ecrans.includes(ecran) ? 'page' : undefined}><Icone aria-hidden="true" /><span>{nom}</span></a>
+        <a key={nom} href={adresse} aria-current={ecrans.includes(ecran) ? 'page' : undefined}><Icone aria-hidden="true" /><span>{nom}</span>{nom === 'Boosters' && prets > 0 && <i className="pastille">{prets}</i>}</a>
       ))}
     </nav>
   )

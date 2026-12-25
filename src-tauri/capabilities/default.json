@@ -27,6 +27,8 @@
         { "url": "https://api.themoviedb.org/*" },
         { "url": "https://image.tmdb.org/*" },
         { "url": "https://api.jikan.moe/*" },
+        { "url": "https://*.fandom.com/*" },
+        { "url": "https://static.wikia.nocookie.net/*" },
         { "url": "https://cdn.myanimelist.net/*" },
         { "url": "https://*.supabase.co/*" }
       ]

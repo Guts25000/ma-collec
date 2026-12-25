@@ -8,6 +8,9 @@ Tes films, séries, jeux, mangas et animés, rangés sur de belles étagères. A
 - **Fait pour les grosses collec'** : sélection multiple (rectangle à la souris, Ctrl+clic, Maj+clic, ou bouton Sélectionner), déplacement groupé, liste des étagères sous la main pendant qu'on déplace, étagères repliables, rangement à la volée par genre, note, décennie ou de A à Z, recherche rapide avec Ctrl+K, et Ctrl+Z pour annuler.
 - **Tout personnaliser** : le bois et la lumière du meuble, les objets déco, la couleur et l'écriture d'une tranche, l'image de chaque œuvre.
 - **Une fiche complète** : résumé, personnages, acteurs et voix françaises, note, avis, progression, dates.
+- **Un catalogue à parcourir pour chaque type** : 12 000 films, 10 000 séries, 11 000 jeux, 4 800 mangas et 5 000 animés, avec genres, années, tri, recherche et ajout d'un clic.
+- **Des boosters** : un toutes les 3 minutes, 6 cartes parmi 1 800 (œuvres, personnages, objets, lieux), six raretés, un album, et des boosters dorés contre les doublons.
+- **Chaque image se change** : celle d'un titre, d'une carte ou du catalogue.
 - **Des classiques à cocher** : 490 titres connus, pour remplir ses étagères en quelques clics.
 - **Un calendrier** de ce qui a été commencé et fini, avec les prochaines sorties.
 - **Un compte** : pseudo, photo, top 5, chiffres et activité récente.
@@ -25,6 +28,8 @@ Sur iPhone il n'y a pas de coque : la page tourne dans Safari, et la base est In
 | Dossier | Ce qu'il y a dedans |
 | --- | --- |
 | `src/modele.ts` | à quoi ressemble un titre, et les règles (passer à l'épisode suivant…) |
+| `src/catalogues/donnees/` | les catalogues et les cartes : des noms, des numéros et des adresses d'images, aucune image |
+| `src/cartes/` | les boosters : tirage, cartes, ouverture, sons |
 | `src/rangement.ts` | les étagères et la place de chaque livre |
 | `src/ecrans/` | un fichier par écran : Accueil, Bibliotheque, Fiche, Calendrier, Compte… |
 | `src/composants/` | les morceaux réutilisés : `Meuble`, `Objets` (la déco), menus, fenêtres… |

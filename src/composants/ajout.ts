@@ -5,6 +5,10 @@ import { nomStatut, type Statut, type Titre } from '../modele'
 import { annoncer } from './annonces'
 import { couleursDeLAffiche } from './couleurs'
 
+/** L'image choisie dans le catalogue passe avant celle que les sites renvoient. */
+export const gardeImage = (r: Resultat, infos: Partial<Titre>): Partial<Titre> =>
+  r.infos.affiche_origine ? { ...infos, affiche: r.infos.affiche, affiche_origine: r.infos.affiche_origine } : infos
+
 /** Ajoute tout de suite avec ce qu'on sait, puis complète (résumé français, couleurs…) en arrière-plan. */
 export async function enregistrer(trouve: Resultat, statut: Statut, dejaComplet?: Partial<Titre>, fini_le?: string | null): Promise<Titre> {
   const cleTmdb = reglages.lire().tmdb_cle ?? null
@@ -38,5 +42,5 @@ export async function ajouterClassique(classique: Resultat, statut: Statut) {
   const video = classique.type === 'film' || classique.type === 'serie'
   const r = cleTmdb && video ? await retrouver(classique, cleTmdb).catch(() => classique) : classique
   // on ne sait pas quand tu l'as fini : il ne va pas dans le calendrier
-  annoncerAjout(await ajouter({ ...r.infos, type: r.type, titre: r.titre, statut, ...(statut === 'fini' ? { fini_le: null, commence_le: null } : {}) }))
+  annoncerAjout(await ajouter({ ...gardeImage(classique, r.infos), type: r.type, titre: r.titre, statut, ...(statut === 'fini' ? { fini_le: null, commence_le: null } : {}) }))
 }

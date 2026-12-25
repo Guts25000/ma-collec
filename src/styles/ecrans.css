@@ -587,7 +587,7 @@ input[type='range'] { accent-color: var(--accent); width: 100%; }
   .defilant-rang { gap: 14px; }
 
   .accueil { --gap: 32px; }
-  .accueil .page-actions { display: none; }
+  .accueil .page-actions .bouton { display: none; }
   .reprises .defilant-rang { gap: 14px; }
   .reprise { width: min(82vw, 340px); border-radius: 18px; }
   .pioche { flex-direction: column; gap: 14px; padding: 22px 18px 18px; text-align: center; }

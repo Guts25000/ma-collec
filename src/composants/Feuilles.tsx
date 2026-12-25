@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { ClipboardPaste, Compass, ImagePlus, Layers, Library, ListChecks, Plus, RotateCcw, Search, Trash2, Undo2, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { ClipboardPaste, Compass, GalleryVerticalEnd, Gem, ImagePlus, Plus, RotateCcw, Sparkles, Trash2, X, Zap, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -9,7 +9,9 @@ import { imageVersAffiche } from './actions'
 import { annoncer } from './annonces'
 import { depuisJour } from './champs'
 import { couleursDe, couleursDeLAffiche } from './couleurs'
-import { feuille, fermerFeuille } from './fenetre'
+import { Recto } from '../cartes/Carte'
+import { aSonImage, choisirImage } from '../donnees/imagesChoisies'
+import { feuille, fermerFeuille, type ImageLibre } from './fenetre'
 import { composer } from './livre/composition'
 import { Livre } from './livre/Livre'
 import { POLICES, policeDe } from './livre/polices'
@@ -22,9 +24,10 @@ export function Feuilles() {
   if (f.sorte === 'meuble') return <DecorerMeuble type={f.type} />
   if (f.sorte === 'dates') return <DatesManquantes />
   if (f.sorte === 'nouveautes') return <Nouveautes />
+  if (f.sorte === 'image-libre') return <ChangerImage key={f.cible.cle} cible={pourImageLibre(f.cible)} />
   const t = trouver(f.id)
   if (!t) return null
-  if (f.sorte === 'image') return <ChangerImage key={f.id} t={t} />
+  if (f.sorte === 'image') return <ChangerImage key={f.id} cible={pourTitre(t)} />
   if (f.sorte === 'roles') return <CorrigerRoles key={f.id} t={t} />
   return <PersonnaliserDos id={f.id} />
 }
@@ -48,9 +51,43 @@ export function Feuille({ titre, gauche, droite, large, children, fermer = ferme
 
 // ——— changer l'image ———
 
-const CADRE = { l: 220, h: 330 }
+interface Cadre { l: number; h: number }
+interface CibleImage {
+  cadre: Cadre
+  actuelle: string | null
+  apercu: (image: string | null) => ReactNode
+  autres: (signal: AbortSignal) => Promise<string[]>
+  /** rend de quoi annuler */
+  enregistrer: (image: string) => Promise<() => Promise<void>>
+  /** absent quand l'image est déjà celle d'origine */
+  remettre?: () => Promise<unknown>
+}
 
-function ChangerImage({ t }: { t: Titre }) {
+const pourTitre = (t: Titre): CibleImage => ({
+  cadre: { l: 220, h: 330 },
+  actuelle: t.affiche,
+  apercu: (choix) => <Affiche t={{ ...t, affiche: choix ?? t.affiche }} grande={choix} />,
+  autres: (signal) => autresImages(t, reglages.lire().tmdb_cle ?? null, signal),
+  enregistrer: async (affiche) => {
+    await modifier(t.id, { affiche, affiche_origine: t.affiche_origine ?? t.affiche, couleurs: (await couleursDeLAffiche(affiche)) ?? t.couleurs })
+    return () => modifier(t.id, { affiche: t.affiche, affiche_origine: t.affiche_origine, couleurs: t.couleurs })
+  },
+  remettre: t.affiche_origine ? async () => modifier(t.id, { affiche: t.affiche_origine, affiche_origine: null, couleurs: await couleursDeLAffiche(t.affiche_origine!) }) : undefined,
+})
+
+const pourImageLibre = (x: ImageLibre): CibleImage => ({
+  cadre: { l: 220, h: Math.round(220 * x.rapport) },
+  actuelle: x.image,
+  apercu: (choix) => x.carte
+    ? <span className="carte"><Recto c={x.carte} forcee={choix} vivante /></span>
+    : <Affiche t={{ titre: x.titre, type: x.type, affiche: choix ?? x.image, logo: null, couleurs: null }} grande={choix} />,
+  autres: x.autres,
+  enregistrer: (image) => choisirImage(x.cle, image),
+  remettre: aSonImage(x.cle) ? () => choisirImage(x.cle, null) : undefined,
+})
+
+function ChangerImage({ cible }: { cible: CibleImage }) {
+  const { cadre } = cible
   const [autres, setAutres] = useState<string[] | null>(null)
   const [choix, setChoix] = useState<string | null>(null)
   const [locale, setLocale] = useState<{ url: string; l: number; h: number } | null>(null)
@@ -60,11 +97,11 @@ function ChangerImage({ t }: { t: Titre }) {
 
   useEffect(() => {
     const coupure = new AbortController()
-    autresImages(t, reglages.lire().tmdb_cle ?? null, coupure.signal)
+    cible.autres(coupure.signal)
       .catch(() => [])
-      .then((l) => { if (!coupure.signal.aborted) setAutres(l.filter((u) => u !== t.affiche)) })
+      .then((l) => { if (!coupure.signal.aborted) setAutres(l.filter((u) => u !== cible.actuelle)) })
     return () => coupure.abort()
-  }, [t.id])
+  }, [])
 
   async function prendre(fichier: Blob | null | undefined) {
     if (!fichier) return
@@ -102,16 +139,16 @@ function ChangerImage({ t }: { t: Titre }) {
   }
 
   async function enregistrer() {
-    const affiche = locale ? await recadrer(locale, cadrage) : choix
-    if (!affiche) return fermerFeuille()
+    const image = locale ? await recadrer(locale, cadrage, cadre) : choix
     fermerFeuille()
-    await modifier(t.id, { affiche, affiche_origine: t.affiche_origine ?? t.affiche, couleurs: (await couleursDeLAffiche(affiche)) ?? t.couleurs })
-    annoncer('Nouvelle image enregistrée.', { nom: 'Annuler', faire: () => void modifier(t.id, { affiche: t.affiche, affiche_origine: t.affiche_origine, couleurs: t.couleurs }) })
+    if (!image) return
+    const annuler = await cible.enregistrer(image)
+    annoncer('Nouvelle image enregistrée.', { nom: 'Annuler', faire: () => void annuler() })
   }
 
   async function remettre() {
     fermerFeuille()
-    await modifier(t.id, { affiche: t.affiche_origine, affiche_origine: null, couleurs: t.affiche_origine ? await couleursDeLAffiche(t.affiche_origine) : null })
+    await cible.remettre?.()
     annoncer("L'image d'origine est de retour.")
   }
 
@@ -122,25 +159,25 @@ function ChangerImage({ t }: { t: Titre }) {
         onDragOver={(e) => { e.preventDefault(); setSurvol(true) }} onDragLeave={() => setSurvol(false)}
         onDrop={(e) => { e.preventDefault(); setSurvol(false); void prendre([...e.dataTransfer.files].find((f) => f.type.startsWith('image/'))) }}>
         <div className="changer-image-apercu">
-          {locale ? <Recadrage image={locale} c={cadrage} changer={setCadrage} /> : <div style={{ width: CADRE.l, height: CADRE.h }}><Affiche t={{ ...t, affiche: choix ?? t.affiche }} grande={choix} /></div>}
+          {locale ? <Recadrage image={locale} c={cadrage} cadre={cadre} changer={setCadrage} /> : <div style={{ width: cadre.l, height: cadre.h }}>{cible.apercu(choix)}</div>}
           {locale && (
-            <label className="changer-image-zoom"><ZoomIn aria-label="Zoom" /><input type="range" min={1} max={4} step={0.01} value={cadrage.zoom} onChange={(e) => setCadrage((c) => borner(locale, { ...c, zoom: Number(e.target.value) }))} /></label>
+            <label className="changer-image-zoom"><ZoomIn aria-label="Zoom" /><input type="range" min={1} max={4} step={0.01} value={cadrage.zoom} onChange={(e) => setCadrage((c) => borner(locale, cadre, { ...c, zoom: Number(e.target.value) }))} /></label>
           )}
         </div>
         <div className="changer-image-choix">
           <div className="boutons">
             <label className="bouton fort"><ImagePlus aria-hidden="true" /> Choisir une image<input type="file" id="image-fichier" accept="image/*" onChange={(e) => void prendre(e.target.files?.[0])} /></label>
             <button className="bouton" onClick={() => void depuisLePressePapiers()}><ClipboardPaste aria-hidden="true" /> Coller</button>
-            {t.affiche_origine && <button className="bouton" onClick={() => void remettre()}><RotateCcw aria-hidden="true" /> Remettre l'originale</button>}
+            {cible.remettre && <button className="bouton" onClick={() => void remettre()}><RotateCcw aria-hidden="true" /> Remettre l'originale</button>}
           </div>
           <p className="petit-texte">{locale ? "Glisse l'image dans le cadre pour la placer comme tu veux." : 'Tu peux aussi glisser une image directement dans cette fenêtre.'}</p>
           {erreur && <p className="erreur" role="alert">{erreur}</p>}
-          {(autres === null || autres.length > 0) && <h3>D'autres affiches</h3>}
+          {(autres === null || autres.length > 0) && <h3>D'autres images</h3>}
           <div className="autres-images">
             {autres === null
               ? Array.from({ length: 6 }, (_, i) => <span key={i} className="fantome" />)
               : autres.map((u) => (
-                <button key={u} aria-pressed={choix === u} aria-label="Choisir cette affiche" onClick={() => { setChoix(u); setLocale(null) }}><img src={u} alt="" loading="lazy" onError={(e) => { e.currentTarget.parentElement!.hidden = true }} /></button>
+                <button key={u} aria-pressed={choix === u} aria-label="Choisir cette image" onClick={() => { setChoix(u); setLocale(null) }}><img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.parentElement!.hidden = true }} /></button>
               ))}
           </div>
         </div>
@@ -150,18 +187,18 @@ function ChangerImage({ t }: { t: Titre }) {
 }
 
 type Cadrage = { x: number; y: number; zoom: number }
-const echelleDe = (im: { l: number; h: number }, zoom: number) => Math.max(CADRE.l / im.l, CADRE.h / im.h) * zoom
+const echelleDe = (im: Cadre, cadre: Cadre, zoom: number) => Math.max(cadre.l / im.l, cadre.h / im.h) * zoom
 /** l'image couvre toujours tout le cadre */
-function borner(im: { l: number; h: number }, c: Cadrage): Cadrage {
-  const k = echelleDe(im, c.zoom), mx = (im.l * k - CADRE.l) / 2, my = (im.h * k - CADRE.h) / 2
+function borner(im: Cadre, cadre: Cadre, c: Cadrage): Cadrage {
+  const k = echelleDe(im, cadre, c.zoom), mx = (im.l * k - cadre.l) / 2, my = (im.h * k - cadre.h) / 2
   return { zoom: c.zoom, x: Math.max(-mx, Math.min(mx, c.x)), y: Math.max(-my, Math.min(my, c.y)) }
 }
 
-function Recadrage({ image, c, changer }: { image: { url: string; l: number; h: number }; c: Cadrage; changer: (f: (c: Cadrage) => Cadrage) => void }) {
+function Recadrage({ image, c, cadre, changer }: { image: { url: string; l: number; h: number }; c: Cadrage; cadre: Cadre; changer: (f: (c: Cadrage) => Cadrage) => void }) {
   const doigts = useRef(new Map<number, { x: number; y: number }>())
-  const k = echelleDe(image, c.zoom)
+  const k = echelleDe(image, cadre, c.zoom)
   return (
-    <div className="recadrage" style={{ width: CADRE.l, height: CADRE.h }}
+    <div className="recadrage" style={{ width: cadre.l, height: cadre.h }}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }) }}
       onPointerUp={(e) => doigts.current.delete(e.pointerId)} onPointerCancel={(e) => doigts.current.delete(e.pointerId)}
       onPointerMove={(e) => {
@@ -172,23 +209,23 @@ function Recadrage({ image, c, changer }: { image: { url: string; l: number; h: 
         // deux doigts : on écarte pour zoomer
         const facteur = autre ? Math.hypot(ici.x - autre.x, ici.y - autre.y) / Math.max(1, Math.hypot(avant.x - autre.x, avant.y - autre.y)) : 1
         doigts.current.set(e.pointerId, ici)
-        changer((v) => borner(image, { zoom: Math.max(1, Math.min(4, v.zoom * facteur)), x: v.x + (autre ? 0 : ici.x - avant.x), y: v.y + (autre ? 0 : ici.y - avant.y) }))
+        changer((v) => borner(image, cadre, { zoom: Math.max(1, Math.min(4, v.zoom * facteur)), x: v.x + (autre ? 0 : ici.x - avant.x), y: v.y + (autre ? 0 : ici.y - avant.y) }))
       }}
-      onWheel={(e) => changer((v) => borner(image, { ...v, zoom: Math.max(1, Math.min(4, v.zoom * (e.deltaY < 0 ? 1.08 : 0.93))) }))}>
+      onWheel={(e) => changer((v) => borner(image, cadre, { ...v, zoom: Math.max(1, Math.min(4, v.zoom * (e.deltaY < 0 ? 1.08 : 0.93))) }))}>
       <img src={image.url} alt="" draggable={false} style={{ width: image.l * k, height: image.h * k, transform: `translate(calc(-50% + ${c.x}px), calc(-50% + ${c.y}px))` }} />
     </div>
   )
 }
 
-async function recadrer(image: { url: string; l: number; h: number }, c: Cadrage): Promise<string> {
+async function recadrer(image: { url: string; l: number; h: number }, c: Cadrage, cadre: Cadre): Promise<string> {
   const el = new Image()
   el.src = image.url
   await el.decode()
-  const k = echelleDe(image, c.zoom)
-  const l = CADRE.l / k, h = CADRE.h / k
+  const k = echelleDe(image, cadre, c.zoom)
+  const l = cadre.l / k, h = cadre.h / k
   const x = (image.l - l) / 2 - c.x / k, y = (image.h - h) / 2 - c.y / k
   const sortie = Math.min(600, Math.max(300, Math.round(l)))
-  const toile = Object.assign(document.createElement('canvas'), { width: sortie, height: Math.round(sortie * 1.5) })
+  const toile = Object.assign(document.createElement('canvas'), { width: sortie, height: Math.round((sortie * cadre.h) / cadre.l) })
   const d = toile.getContext('2d')!
   d.imageSmoothingQuality = 'high'
   d.drawImage(el, x, y, l, h, 0, 0, toile.width, toile.height)
@@ -324,21 +361,20 @@ function DatesManquantes() {
 // ——— les nouveautés, montrées une fois après une grosse mise à jour ———
 
 function Nouveautes() {
-  const doigt = matchMedia('(pointer: coarse)').matches
-  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '2.1') }
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3') }
   const liste: [LucideIcon, string, string][] = [
-    [ListChecks, 'Déplace-en plein d’un coup', doigt ? 'Touche «\u00a0Sélectionner\u00a0», choisis tes livres, puis «\u00a0Déplacer\u00a0».' : 'Entoure tes livres à la souris, ou Ctrl+clic, puis glisse le paquet où tu veux.'],
-    [Library, 'Toutes tes étagères sous la main', 'Quand tu tiens un livre, elles s’affichent\u00a0: lâche-le dessus, sans faire défiler.'],
-    [Layers, 'Range autrement', 'Par genre, note, décennie, de A à Z… sans toucher à tes étagères.'],
-    [Compass, 'Va droit au but', 'Saute à une étagère, replie celles qui prennent trop de place.'],
-    doigt ? [Search, 'La recherche trie pour toi', 'Tape un titre ou un acteur\u00a0: il ne reste que ce que tu cherches.'] : [Search, 'Ctrl K', 'Retrouve un titre, un acteur ou une étagère depuis n’importe où.'],
-    [Undo2, 'Oups', doigt ? 'Chaque déplacement groupé peut s’annuler juste après.' : 'Ctrl+Z défait ton dernier rangement.'],
+    [Compass, 'Un catalogue par type', 'Plus de 40\u00a0000 films, séries, jeux, mangas et animés à parcourir, par genre ou par années.'],
+    [Zap, 'Coche tout ce que t’as vu', 'Un bouton sous chaque affiche. En «\u00a0Mode rapide\u00a0», il suffit de toucher l’affiche.'],
+    [GalleryVerticalEnd, 'Des boosters', 'Un toutes les 3 minutes, même appli fermée, avec 6 cartes dedans.'],
+    [Gem, 'Six raretés', 'De commune à mythique\u00a0: des œuvres, des persos, des objets et des lieux cultes.'],
+    [Sparkles, 'Rien n’est perdu', 'Tes doublons donnent des éclats, et les éclats des boosters dorés.'],
+    [ImagePlus, 'Ton image à toi', 'Une image te plaît pas\u00a0? Change-la sur n’importe quelle carte ou affiche du catalogue.'],
   ]
   return (
-    <Feuille titre="Ma Collec' 2.1" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 3" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
-        <h3>Même avec 500 titres, tu t'y retrouves</h3>
+        <h3>Balade-toi, coche, et ouvre des boosters</h3>
         <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
         <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
       </div>

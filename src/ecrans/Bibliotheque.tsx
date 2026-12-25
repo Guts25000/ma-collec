@@ -1,5 +1,5 @@
 /** Une bibliothèque : son meuble avec les étagères, ou la grille des couvertures. */
-import { LayoutGrid, Library, Paintbrush, Plus, Search, X } from 'lucide-react'
+import { Compass, LayoutGrid, Library, Paintbrush, Plus, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ouvrirFeuille } from '../composants/fenetre'
 import { ICONE_TYPE } from '../composants/icones'
@@ -64,6 +64,7 @@ export function Bibliotheque({ type }: { type: TypeOeuvre }) {
             <button role="radio" aria-checked={vue === 'grille'} aria-label="Grille" title="Grille" onClick={() => void changerReglage('vue', 'grille')}><LayoutGrid aria-hidden="true" /></button>
           </div>
           <button className="rond" aria-label="Décorer cette bibliothèque" title="Décorer" onClick={() => ouvrirFeuille({ sorte: 'meuble', type })}><Paintbrush aria-hidden="true" /></button>
+          <a className="rond" href={`#/catalogue/${type}`} aria-label={`Catalogue des ${plusieurs.toLowerCase()}`} title="Parcourir le catalogue"><Compass aria-hidden="true" /></a>
           <a className="rond accent" href="#/ajouter" aria-label={`Ajouter ${feminin ? 'une' : 'un'} ${NOM_TYPE[type].un.toLowerCase()}`} title="Ajouter" onClick={() => filtreType.changer(type)}><Plus aria-hidden="true" /></a>
         </>
       )}

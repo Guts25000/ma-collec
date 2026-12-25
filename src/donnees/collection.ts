@@ -203,6 +203,15 @@ async function changerObjet(id: string, sorte: Objet['sorte'], donnees: Record<s
   await recevoirObjets([{ id, sorte, donnees: { ...avant?.donnees, ...donnees }, modifie_le: heureApres(avant?.modifie_le ?? '2000'), supprime }], true)
 }
 
+/** Plusieurs objets d'un coup : une seule écriture, un seul envoi. */
+export async function changerObjets(liste: { id: string; sorte: Objet['sorte']; donnees: Record<string, unknown> }[]) {
+  const parId = new Map(objets.lire().map((o) => [o.id, o]))
+  await recevoirObjets(liste.map(({ id, sorte, donnees }) => { const avant = parId.get(id); return { id, sorte, donnees: { ...avant?.donnees, ...donnees }, modifie_le: heureApres(avant?.modifie_le ?? '2000'), supprime: false } }), true)
+}
+export const useObjets = () => useBoite(objets)
+/** la liste telle quelle, supprimés compris : toujours le même tableau tant que rien ne change */
+export const useTousLesTitres = () => useBoite(titres)
+
 export function useEtageres(type: TypeOeuvre): Etagere[] {
   const o = useBoite(objets)
   return useMemo(() => etageresDe(type, o), [o, type])
