@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Carte } from '../src/cartes/cartes'
-import { gagnees } from '../src/cartes/album'
+import { defisDuJour, gagnees, poidsAvec } from '../src/cartes/album'
+import { tirer } from '../src/cartes/cartes'
 import { setsDe } from '../src/cartes/sets'
 import type { Catalogue, Fiche } from '../src/catalogues/catalogue'
 import { ideesPourToi } from '../src/catalogues/idees'
@@ -18,7 +19,7 @@ const catalogueDe = (type: TypeOeuvre): Catalogue => {
 }
 const catalogues = Object.fromEntries(TYPES.map((t) => [t, catalogueDe(t)])) as Record<TypeOeuvre, Catalogue>
 const titre = (type: TypeOeuvre, nom: string, note: number | null, plus: Partial<Titre> = {}) => nouveauTitre({ type, titre: nom, statut: 'fini', note, fini_le: null, ...plus })
-const de = (graine: number) => () => { graine = (graine * 1103515245 + 12345) % 2147483648; return graine / 2147483648 }
+const de = (graine: number) => () => { graine = (graine + 0x6d2b79f5) | 0; let t = Math.imul(graine ^ (graine >>> 15), 1 | graine); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 
 describe('les récompenses', () => {
   const fin = (le: string) => ({ fini_le: le, historique: [{ quoi: 'fin', le }] }) as Partial<Titre>
@@ -133,5 +134,26 @@ describe('import Steam', () => {
     await expect(jeuxPossedes(CLE, ID)).rejects.toThrow(/refuse cette clé/)
     repondre({ GetOwnedGames: { response: {} } })
     await expect(jeuxPossedes(CLE, ID)).rejects.toThrow(/Détails des jeux/)
+  })
+})
+
+describe('la 3.2', () => {
+  it('une carte recherchée sort bien plus souvent, sans changer les raretés', () => {
+    const cible = cartes.find((c) => c.rarete === 5 && c.genre === 'perso')!, combien = (voulues: Set<string>) => {
+      const hasard = de(9); let vues = 0, legendaires = 0
+      for (let i = 0; i < 5000; i++) for (const c of tirer(cartes, { hasard, poids: poidsAvec(() => 1, voulues) })) { if (c.cle === cible.cle) vues++; if (c.rarete === 5) legendaires++ }
+      return { vues, legendaires }
+    }
+    if (process.env.VOIR) console.log(combien(new Set()), combien(new Set([cible.cle])))
+    const sans = combien(new Set()), avec = combien(new Set([cible.cle]))
+    expect(avec.vues).toBeGreaterThan(20)
+    expect(sans.vues).toBeLessThan(8)
+    expect(Math.abs(avec.legendaires / sans.legendaires - 1)).toBeLessThan(0.12)
+  }, 30_000)
+  it('les défis se comptent sur la journée, un ajout ne suffit pas', () => {
+    const le = new Date().toISOString(), avec = (quoi: 'ajout' | 'note', quand = le) => [{ ...titre('film', 'A', 8), historique: [{ quoi, le: quand }] }]
+    expect(defisDuJour(null, avec('ajout')).map((d) => d.fait)).toEqual([0, 0, 0])
+    expect(defisDuJour(null, avec('note'))[0].fait).toBe(1)
+    expect(defisDuJour(null, avec('note', '2026-01-01T10:00:00.000Z'))[0].fait).toBe(0)
   })
 })

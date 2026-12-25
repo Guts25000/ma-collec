@@ -328,8 +328,8 @@ export function useMeuble(type: TypeOeuvre): Meuble {
 }
 export const changerMeuble = (type: TypeOeuvre, c: Partial<Meuble>) => changerObjet(idMeuble(type), 'meuble', { ...c })
 
-export interface Profil { pseudo: string; photo: string | null; phrase: string; couverture: string | null; top: string[] | null; /** les cartes exposées, dans l'ordre */ vitrine: string[]; /** les idées qui ne te disent rien */ ecartes: string[] }
-const PROFIL_VIDE: Profil = { vitrine: [], ecartes: [], pseudo: '', photo: null, phrase: '', couverture: null, top: null }
+export interface Profil { pseudo: string; photo: string | null; phrase: string; couverture: string | null; top: string[] | null; /** les cartes exposées, dans l'ordre */ vitrine: string[]; /** les idées qui ne te disent rien */ ecartes: string[]; /** les cartes que tu recherches */ voulues: string[] }
+const PROFIL_VIDE: Profil = { vitrine: [], ecartes: [], voulues: [], pseudo: '', photo: null, phrase: '', couverture: null, top: null }
 const ID_PROFIL = identifiant('film', 'profil', 'moi')
 export function useProfil(): Profil {
   const o = useBoite(objets).find((x) => x.id === ID_PROFIL)

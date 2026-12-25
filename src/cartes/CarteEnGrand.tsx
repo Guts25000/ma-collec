@@ -1,13 +1,14 @@
 /** Une carte en grand : on la penche, on la retourne, et si c'est une œuvre on peut l'ajouter à sa collec'. */
-import { Bookmark, BookOpen, ChevronLeft, ChevronRight, Hammer, ImagePlus, RotateCw, Share2, Store, X } from 'lucide-react'
+import { Bookmark, BookOpen, ChevronLeft, ChevronRight, Hammer, ImagePlus, RotateCw, Share2, Star, Store, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { versResultat } from '../catalogues/catalogue'
 import { ajouterClassique } from '../composants/ajout'
-import { trouverSemblable, useCollection } from '../donnees/collection'
+import { trouverSemblable, useCollection, useProfil } from '../donnees/collection'
 import { nomStatut, simplifier } from '../modele'
 import { aller } from '../route'
 import { ouvrirFeuille } from '../composants/fenetre'
-import { fabriquer, ouverture, useAlbum, useCartes, useEclats } from './album'
+import { chercherCarte, fabriquer, ouverture, useAlbum, useCartes, useEclats, VOULUES } from './album'
+import { annoncer } from '../composants/annonces'
 import { CartePenchee, Recto, Verso } from './Carte'
 import { changerImageCarte } from './autresImages'
 import { estOeuvre, NOM_GENRE, PRIX, RARETES, type Carte } from './cartes'
@@ -23,6 +24,7 @@ export function CarteEnGrand({ c, fermer }: { c: Carte; fermer: () => void }) {
   const [dos, setDos] = useState(false)
   const titres = useCollection()
   const album = useAlbum(), eclats = useEclats(useCartes(), album), { cles } = useVitrine()
+  const voulue = useProfil().voulues.includes(c.cle)
   const p = album.get(c.cle), place = cles.indexOf(c.cle), prix = PRIX[c.rarete]
   useEffect(() => { boite.current?.showModal() }, [])
   const r = enResultat(c)
@@ -55,6 +57,7 @@ export function CarteEnGrand({ c, fermer }: { c: Carte; fermer: () => void }) {
           </div>
         )}
         <div className="boutons">
+          {!p && <button className="bouton" aria-pressed={voulue} onClick={() => void chercherCarte(c.cle).then((ok) => annoncer(!ok ? `Tu en cherches déjà ${VOULUES}. Enlèves-en une d'abord.` : voulue ? `Tu ne cherches plus ${c.nom}.` : `${c.nom} sortira plus souvent de tes boosters.`))}><Star aria-hidden="true" fill={voulue ? 'currentColor' : 'none'} /> {voulue ? 'Ne plus la chercher' : 'Je la cherche'}</button>}
           {p && <button className="bouton" aria-pressed={place >= 0} onClick={() => void exposer(c, cles)}><Store aria-hidden="true" /> {place >= 0 ? 'Retirer de la vitrine' : 'Mettre en vitrine'}</button>}
           {place >= 0 && cles.length > 1 && <span className="deplacer"><button className="rond verre" aria-label="Vers la gauche dans la vitrine" disabled={!place} onClick={() => deplacer(c.cle, -1, cles)}><ChevronLeft aria-hidden="true" /></button><button className="rond verre" aria-label="Vers la droite dans la vitrine" disabled={place === cles.length - 1} onClick={() => deplacer(c.cle, 1, cles)}><ChevronRight aria-hidden="true" /></button></span>}
           {t ? <button className="bouton" onClick={voir}><BookOpen aria-hidden="true" /> {r ? 'Voir la fiche' : `Voir ${t.titre}`}</button>

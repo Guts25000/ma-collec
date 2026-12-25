@@ -1,5 +1,5 @@
 /** Les sets : toutes les cartes d'un univers. Complet, il donne sa carte ultime. */
-import { ChevronLeft, Crown } from 'lucide-react'
+import { ChevronLeft, Crown, Star } from 'lucide-react'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { recupererUltime, useAlbum, useCartes, type Possedee } from '../cartes/album'
 import { Carte, CartePenchee, Recto, Verso } from '../cartes/Carte'
@@ -8,6 +8,7 @@ import { montrerTirage } from '../cartes/Ouverture'
 import { RARETES, type Carte as Donnees } from '../cartes/cartes'
 import { setsDe, type SetDeCartes } from '../cartes/sets'
 import { Page } from '../composants/Page'
+import { useProfil } from '../donnees/collection'
 import { retour } from '../route'
 
 export interface EtatDuSet { s: SetDeCartes; a: number; total: number; complet: boolean; pris: boolean }
@@ -78,7 +79,7 @@ function UnSet({ e }: { e: EtatDuSet }) {
 
 /** Une carte dans une grille : la tienne, ou son dos avec son nom s'il te la manque encore. */
 export function CaseAlbum({ c, p, voir, menu }: { c: Donnees; p?: Possedee; voir: () => void; menu?: (e: React.MouseEvent) => void }) {
-  const rarete = RARETES[c.rarete].nom.toLowerCase()
+  const rarete = RARETES[c.rarete].nom.toLowerCase(), voulue = useProfil().voulues.includes(c.cle)
   return p ? <button onClick={voir} onContextMenu={menu} aria-label={`${c.nom}, ${rarete}`}><CartePenchee force={12}><Carte c={c} /></CartePenchee>{p.n > 1 && <span className="album-nombre">×{p.n}</span>}{!p.vue && <span className="album-neuve" aria-label="nouvelle" />}</button>
-    : <button className="album-manque" onClick={voir} aria-label={`Il te manque ${c.nom}, ${rarete}`}><span className="carte-objet"><Verso /></span><span><b>{c.nom}</b>{c.univers !== c.nom && c.univers}</span></button>
+    : <button className="album-manque" onClick={voir} aria-label={`Il te manque ${c.nom}, ${rarete}${voulue ? ', recherchée' : ''}`}>{voulue && <Star className="album-voulue" aria-hidden="true" />}<span className="carte-objet"><Verso /></span><span><b>{c.nom}</b>{c.univers !== c.nom && c.univers}</span></button>
 }

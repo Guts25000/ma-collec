@@ -1,6 +1,6 @@
 /** Tes boosters et tes cartes : combien t'en as, combien t'attendent. Tout voyage avec la synchro. */
 import { useEffect, useMemo, useState } from 'react'
-import { changerObjets, recevoirObjets, tousLesObjets, tousLesTitres, useObjets, useTousLesTitres } from '../donnees/collection'
+import { changerObjets, changerProfil, profilActuel, recevoirObjets, tousLesObjets, tousLesTitres, useObjets, useTousLesTitres } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import type { Objet } from '../donnees/stockage'
 import { identifiant, type Titre } from '../modele'
@@ -22,18 +22,23 @@ interface Compteur {
   offertsPris: number; doresPris: number
   /** le mini-jeu : éclats gagnés en tout, le jour en cours, ce qu'il a rapporté ce jour-là, le record */
   jeu: number; jeuJour: string; jeuDuJour: number; jeuRecord: number
+  /** les défis : le jour en cours, ce qui a été fait ce jour-là, ceux déjà payés (un bit chacun), et les dorés gagnés en les finissant tous */
+  jour: string; jourOuverts: number; jourSerie: number; defisPris: number; doresDefis: number
 }
-const CHAMPS = ['ouverts', 'sansLegendaire', 'depense', 'offertsPris', 'doresPris', 'jeu', 'jeuDuJour', 'jeuRecord'] as const
+const CHAMPS = ['ouverts', 'sansLegendaire', 'depense', 'offertsPris', 'doresPris', 'jeu', 'jeuDuJour', 'jeuRecord', 'jourOuverts', 'jourSerie', 'defisPris', 'doresDefis'] as const
 export interface Possedee { n: number; le: string; vue: boolean }
 
 function lireCompteur(objets: Objet[]): Compteur | null {
   const o = objets.find((x) => x.id === ID)
   if (!o) return null
   const d = o.donnees
-  return { ...(Object.fromEntries(CHAMPS.map((c) => [c, Number(d[c]) || 0])) as Omit<Compteur, 'depuis' | 'jeuJour'>), depuis: Number(d.depuis) || Date.now(), jeuJour: String(d.jeuJour ?? '') }
+  return { ...(Object.fromEntries(CHAMPS.map((c) => [c, Number(d[c]) || 0])) as Omit<Compteur, 'depuis' | 'jeuJour' | 'jour'>), depuis: Number(d.depuis) || Date.now(), jeuJour: String(d.jeuJour ?? ''), jour: String(d.jour ?? '') }
 }
 /** les trois premiers sont offerts */
-const depart = (): Compteur => ({ depuis: Date.now() - 3 * ATTENTE, ouverts: 0, sansLegendaire: 0, depense: 0, offertsPris: 0, doresPris: 0, jeu: 0, jeuJour: '', jeuDuJour: 0, jeuRecord: 0 })
+const depart = (): Compteur => ({ depuis: Date.now() - 3 * ATTENTE, ouverts: 0, sansLegendaire: 0, depense: 0, offertsPris: 0, doresPris: 0, jeu: 0, jeuJour: '', jeuDuJour: 0, jeuRecord: 0, jour: '', jourOuverts: 0, jourSerie: 0, defisPris: 0, doresDefis: 0 })
+const aujourdhui = () => new Date().toLocaleDateString('sv-SE')
+/** À minuit, les défis repartent de zéro. */
+const duJour = (c: Compteur): Compteur => (c.jour === aujourdhui() ? c : { ...c, jour: aujourdhui(), jourOuverts: 0, jourSerie: 0, defisPris: 0 })
 
 /** Une seule date suffit : le nombre de boosters prêts, c'est le temps passé depuis. */
 export function prets(depuis: number, maintenant: number) {
@@ -68,7 +73,7 @@ export function gagnees(titres: Titre[]) {
 }
 const offerts = (c: Compteur | null, titres: Titre[]) => {
   const g = gagnees(titres)
-  return { ...g, boosters: Math.max(0, g.finis - (c?.offertsPris ?? 0)), doresOfferts: Math.max(0, g.dores - (c?.doresPris ?? 0)), versDore: g.notes % NOTES_POUR_UN_DORE }
+  return { ...g, boosters: Math.max(0, g.finis - (c?.offertsPris ?? 0)), doresOfferts: Math.max(0, g.dores + (c?.doresDefis ?? 0) - (c?.doresPris ?? 0)), versDore: g.notes % NOTES_POUR_UN_DORE }
 }
 export function useOfferts() {
   const objets = useObjets(), titres = useTousLesTitres()
@@ -129,33 +134,88 @@ export function useEclats(cartes: Carte[] | null, album: Map<string, Possedee>):
   return useMemo(() => (cartes ? eclats(cartes, album, objets) : 0), [cartes, album, objets])
 }
 
-export interface Tirage { cartes: { carte: Carte; nouvelle: boolean; n: number }[]; dore: boolean; meilleure: Rarete; /** une carte fabriquée ou un set complété : pas de paquet à déchirer */ sansPaquet?: boolean }
+export interface Tirage { cartes: { carte: Carte; nouvelle: boolean; n: number }[]; dore: boolean; meilleure: Rarete; /** combien de boosters ouverts d'un coup */ boosters?: number; /** une carte fabriquée ou un set complété : pas de paquet à déchirer */ sansPaquet?: boolean }
 /** le booster en cours d'ouverture, affiché par-dessus tout le reste */
 export const ouverture = boite<Tirage | null>(null)
 export const useOuverture = () => useBoite(ouverture)
 
-/** Ouvre un booster : les cartes sont à toi tout de suite, même si tu fermes l'appli pendant l'animation. */
-export async function ouvrirBooster(dore = false): Promise<Tirage | null> {
+/**
+ * Ouvre un ou plusieurs boosters : les cartes sont à toi tout de suite, même si tu fermes l'appli pendant l'animation.
+ * Chaque booster est tiré à part, comme si on les ouvrait un par un : mêmes chances, même garantie de légendaire.
+ */
+export async function ouvrirBooster(dore = false, combien = 1): Promise<Tirage | null> {
   const cartes = await toutesLesCartes()
-  const objets = tousLesObjets(), maintenant = Date.now()
-  const c = lireCompteur(objets) ?? depart()
+  const objets = tousLesObjets(), maintenant = Date.now(), titres = tousLesTitres()
   const album = new Map(objets.filter((o) => o.sorte === 'carte' && !o.supprime).map(lireCarte))
-  const cadeaux = offerts(c, tousLesTitres())
-  // les boosters de la minuterie d'abord : la réserve recommence à se remplir. Pour un doré, les cadeaux d'abord.
-  const minute = !dore && prets(c.depuis, maintenant).n > 0
-  const offert = dore ? cadeaux.doresOfferts > 0 : !minute && cadeaux.boosters > 0
-  if (!minute && !offert && !(dore && eclats(cartes, album, objets) >= PRIX_DORE)) return null
-  const prises = tirer(cartes, { dore, sansLegendaire: c.sansLegendaire, poids: poidsSelon(tousLesTitres().filter((t) => !t.supprime)) })
+  const poids = poidsAvec(poidsSelon(titres.filter((t) => !t.supprime)), new Set(profilActuel().voulues.filter((c) => !album.has(c))))
   const le = new Date(maintenant).toISOString()
-  const resultat = prises.map((carte) => { const avant = album.get(carte.cle); return { carte, nouvelle: !avant, n: (avant?.n ?? 0) + 1 } })
-  await changerObjets([
-    { id: ID, sorte: 'boosters', donnees: {
-      ...c, ouverts: c.ouverts + 1, sansLegendaire: prises.some((x) => x.rarete >= 5) ? 0 : c.sansLegendaire + 1,
+  let c = duJour(lireCompteur(objets) ?? depart()), boosters = 0
+  const resultat: Tirage['cartes'] = []
+  while (boosters < combien) {
+    const cadeaux = offerts(c, titres)
+    // les boosters de la minuterie d'abord : la réserve recommence à se remplir. Pour un doré, les cadeaux d'abord.
+    const minute = !dore && prets(c.depuis, maintenant).n > 0
+    const offert = dore ? cadeaux.doresOfferts > 0 : !minute && cadeaux.boosters > 0
+    if (!minute && !offert && !(dore && eclats(cartes, album, objets) - (c.depense - (lireCompteur(objets)?.depense ?? 0)) >= PRIX_DORE)) break
+    const prises = tirer(cartes, { dore, sansLegendaire: c.sansLegendaire, poids })
+    for (const carte of prises) {
+      const avant = album.get(carte.cle), n = (avant?.n ?? 0) + 1
+      album.set(carte.cle, { n, le: avant?.le ?? le, vue: avant?.vue ?? false })
+      resultat.push({ carte, nouvelle: !avant, n })
+    }
+    c = {
+      ...c, ouverts: c.ouverts + 1, jourOuverts: c.jourOuverts + 1, sansLegendaire: prises.some((x) => x.rarete >= 5) ? 0 : c.sansLegendaire + 1,
       ...(minute ? { depuis: apresOuverture(c.depuis, maintenant) } : !offert ? { depense: c.depense + PRIX_DORE } : dore ? { doresPris: c.doresPris + 1 } : { offertsPris: c.offertsPris + 1 }),
-    } },
-    ...resultat.map(({ carte, n }) => ({ id: idCarte(carte.cle), sorte: 'carte' as const, donnees: { cle: carte.cle, n, le: album.get(carte.cle)?.le ?? le, vue: album.get(carte.cle)?.vue ?? false } })),
+    }
+    boosters++
+  }
+  if (!boosters) return null
+  await changerObjets([
+    { id: ID, sorte: 'boosters', donnees: { ...c } },
+    ...[...new Set(resultat.map((x) => x.carte.cle))].map((cle) => ({ id: idCarte(cle), sorte: 'carte' as const, donnees: { cle, ...album.get(cle)! } })),
   ])
-  return { cartes: resultat, dore, meilleure: prises.at(-1)!.rarete }
+  return { cartes: resultat, dore, boosters, meilleure: Math.max(...resultat.map((x) => x.carte.rarete)) as Rarete }
+}
+
+// ——— les cartes recherchées ———
+
+export const VOULUES = 3
+/** une carte recherchée sort bien plus souvent que ses voisines de même rareté */
+export const poidsAvec = (poids: (c: Carte) => number, voulues: Set<string>) => (c: Carte) => poids(c) * (voulues.has(c.cle) ? 60 : 1)
+/** Rend faux s'il y en a déjà trop. */
+export async function chercherCarte(cle: string): Promise<boolean> {
+  const deja = profilActuel().voulues.filter((c) => c === cle || !possede(c))
+  if (deja.includes(cle)) await changerProfil({ voulues: deja.filter((c) => c !== cle) })
+  else if (deja.length >= VOULUES) return false
+  else await changerProfil({ voulues: [...deja, cle] })
+  return true
+}
+
+// ——— les défis du jour ———
+
+export const PRIX_DEFI = 20
+export interface Defi { cle: number; nom: string; fait: number; but: number; pris: boolean }
+export function defisDuJour(brut: Compteur | null, titres: Titre[]): Defi[] {
+  const c = duJour(brut ?? depart()), jour = c.jour
+  // noter, finir, avancer d'un épisode… ajouter un titre ne compte pas, ce serait trop facile
+  const avance = titres.filter((t) => !t.supprime && t.historique.some((e) => e.quoi !== 'ajout' && new Date(e.le).toLocaleDateString('sv-SE') === jour)).length
+  return [
+    { nom: 'Fais avancer un titre de ta collec’', fait: avance, but: 1 },
+    { nom: 'Ouvre 5 boosters', fait: c.jourOuverts, but: 5 },
+    { nom: '5 d’affilée à Plus ou moins', fait: c.jourSerie, but: 5 },
+  ].map((d, cle) => ({ ...d, cle, fait: Math.min(d.fait, d.but), pris: !!(c.defisPris & (1 << cle)) }))
+}
+export function useDefis() {
+  const objets = useObjets(), titres = useTousLesTitres()
+  return useMemo(() => defisDuJour(lireCompteur(objets), titres), [objets, titres])
+}
+/** Paie un défi réussi. Rend vrai si c'était le dernier : le booster doré tombe. */
+export async function prendreDefi(cle: number): Promise<boolean | null> {
+  const c = duJour(lireCompteur(tousLesObjets()) ?? depart()), d = defisDuJour(c, tousLesTitres()).find((x) => x.cle === cle)
+  if (!d || d.pris || d.fait < d.but) return null
+  const defisPris = c.defisPris | (1 << cle), tous = defisPris === 7
+  await changerObjets([{ id: ID, sorte: 'boosters', donnees: { ...c, defisPris, jeu: c.jeu + PRIX_DEFI, doresDefis: c.doresDefis + (tous ? 1 : 0) } }])
+  return tous
 }
 
 async function recevoirCarte(carte: Carte, compteur: Partial<Compteur>): Promise<Tirage> {
@@ -182,16 +242,15 @@ export async function recupererUltime(set: SetDeCartes): Promise<Tirage | null> 
 
 /** le mini-jeu ne remplace pas les boosters : au-delà, on joue pour le record */
 export const JEU_PAR_JOUR = 150
-const aujourdhui = () => new Date().toLocaleDateString('sv-SE')
 export function useJeu() {
   const objets = useObjets()
   return useMemo(() => { const c = lireCompteur(objets); return { record: c?.jeuRecord ?? 0, reste: JEU_PAR_JOUR - (c?.jeuJour === aujourdhui() ? c.jeuDuJour : 0) } }, [objets])
 }
 /** Rend ce qui a vraiment été gagné. */
 export async function gagnerAuJeu(points: number, serie: number): Promise<number> {
-  const c = lireCompteur(tousLesObjets()) ?? depart(), jour = aujourdhui(), deja = c.jeuJour === jour ? c.jeuDuJour : 0
+  const c = duJour(lireCompteur(tousLesObjets()) ?? depart()), jour = aujourdhui(), deja = c.jeuJour === jour ? c.jeuDuJour : 0
   const gagne = Math.max(0, Math.min(points, JEU_PAR_JOUR - deja))
-  await changerObjets([{ id: ID, sorte: 'boosters', donnees: { ...c, jeu: c.jeu + gagne, jeuJour: jour, jeuDuJour: deja + gagne, jeuRecord: Math.max(c.jeuRecord, serie) } }])
+  await changerObjets([{ id: ID, sorte: 'boosters', donnees: { ...c, jeu: c.jeu + gagne, jeuJour: jour, jeuDuJour: deja + gagne, jeuRecord: Math.max(c.jeuRecord, serie), jourSerie: Math.max(c.jourSerie, serie) } }])
   return gagne
 }
 

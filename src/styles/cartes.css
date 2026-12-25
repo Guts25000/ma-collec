@@ -263,7 +263,7 @@
   .presentoir > .montant { display: none; }
   .presentoir .planche { --g: 0px; --d: 0px; height: 62px; }
   .presentoir > .niche { height: 236px; padding: 0 18px; gap: 8px; }
-  .presentoir-paquet { width: 122px; margin-left: calc(min(1, var(--i)) * -82px); }
+  .presentoir-paquet { width: 122px; margin-left: calc(min(1, var(--i)) * -93px); }
   .presentoir-dore { width: 100px; }
   .presentoir .planche-chant { padding: 0 18px; }
   .presentoir-texte, .presentoir-eclats { display: grid; gap: 0; line-height: 1.25; }

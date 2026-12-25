@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { ClipboardPaste, Crown, Gamepad2, Gift, Hammer, ImagePlus, Images, Plus, RotateCcw, Sparkles, Store, Trash2, X, ZoomIn, type LucideIcon } from 'lucide-react'
+import { ClipboardPaste, FastForward, GalleryVerticalEnd, ImagePlus, Plus, RotateCcw, Star, Target, Trash2, X, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -363,21 +363,18 @@ function DatesManquantes() {
 // ——— les nouveautés, montrées une fois après une grosse mise à jour ———
 
 function Nouveautes() {
-  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3.1') }
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3.2') }
   const liste: [LucideIcon, string, string][] = [
-    [Store, 'Ta vitrine', 'Expose tes plus belles cartes sur l’accueil, à côté de tes livres.'],
-    [Gift, 'Ta collec’ te récompense', 'Un titre fini\u00a0: un booster. Dix titres notés\u00a0: un doré. Tes notes d’avant comptent déjà.'],
-    [Crown, 'Des sets à compléter', 'Toutes les cartes d’un univers, et une carte ultime introuvable ailleurs.'],
-    [Hammer, 'Fabrique ce qui te manque', 'Avec tes éclats. Le mini-jeu «\u00a0Plus ou moins\u00a0» en fait gagner.'],
-    [Sparkles, 'Ça devrait te plaire', 'Des idées selon tes notes, avec la raison à chaque fois.'],
-    [Gamepad2, 'Ta bibliothèque Steam', 'Tes jeux et tes heures d’un coup, depuis les réglages.'],
-    [Images, 'Des images à partager', 'Ton top 5, une carte ou ta vitrine, au format story.'],
+    [GalleryVerticalEnd, 'Plusieurs boosters d’un coup', 'Choisis combien, de 1 à toute ta réserve, et tout s’ouvre ensemble.'],
+    [FastForward, 'Saute aux belles cartes', 'Un bouton file à la prochaine légendaire ou mythique. S’il n’y en a plus, tu arrives au bilan.'],
+    [Star, 'Tes cartes recherchées', 'Marques-en 3 qui te manquent\u00a0: elles sortent bien plus souvent.'],
+    [Target, 'Des défis du jour', 'Trois par jour, 20 éclats chacun, et un booster doré si tu les finis tous.'],
   ]
   return (
-    <Feuille titre="Ma Collec' 3.1" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 3.2" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
-        <h3>Tes cartes et ta collec' marchent ensemble</h3>
+        <h3>Ouvre tout d'un coup</h3>
         <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
         <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
       </div>

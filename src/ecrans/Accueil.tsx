@@ -38,7 +38,7 @@ function BoostersPrets() {
     <section className="boosters-prets">
       <button onClick={() => void lancerBooster()} aria-label="Ouvrir un booster"><CartePenchee force={12}><Paquet n={n} /></CartePenchee></button>
       <div><h2>{n > 1 ? `${n} boosters t'attendent` : 'Un booster t’attend'}</h2><p>Six cartes dedans : des œuvres, des persos, des objets, des lieux.</p></div>
-      <span className="boutons"><button className="bouton fort" onClick={() => void lancerBooster()}>Ouvrir</button><a className="bouton" href="#/boosters">Voir l'album</a></span>
+      <span className="boutons"><button className="bouton fort" onClick={() => void lancerBooster(false, n)}>{n > 1 ? `Ouvrir les ${n}` : 'Ouvrir'}</button><a className="bouton" href="#/boosters">Voir l'album</a></span>
     </section>
   )
 }

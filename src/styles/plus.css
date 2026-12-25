@@ -172,3 +172,41 @@
   .titre-section > .top-partage { margin-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .r7, .ultime.prete .ultime-carte { animation: none; } }
+
+/* ——— en ouvrir plusieurs ——— */
+.combien { display: flex; align-items: center; gap: 16px; padding: 14px 26px 2px; color: #fff; background: rgb(0 0 0 / 0.4); }
+.combien + .presentoir-mot { background: linear-gradient(180deg, rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.12)); }
+.combien label { font-weight: 600; white-space: nowrap; }
+.combien-choix { display: flex; align-items: center; border-radius: 99px; background: rgb(255 255 255 / 0.13); flex: none; }
+.combien-choix button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #fff; } .combien-choix button:hover { background: rgb(255 255 255 / 0.14); } .combien-choix button:disabled { opacity: 0.3; }
+.combien-choix svg.lucide { width: 18px; height: 18px; }
+.combien input#combien-nombre { width: 46px; min-height: 40px; padding: 0; text-align: center; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: none; border-radius: 8px; box-shadow: none; }
+.combien input[type='range'] { flex: 1; min-width: 60px; height: 32px; min-height: 0; padding: 0; margin: 0; appearance: none; -webkit-appearance: none; background: none; box-shadow: none; cursor: pointer; }
+.combien input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #b79bff, #ff9be6) 0 0 / calc(var(--p) * 100%) 100% no-repeat, rgb(255 255 255 / 0.18); }
+.combien input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); }
+.combien .bouton.fort { background: #fff; color: #1a1236; flex: none; min-width: 168px; justify-content: center; }
+.etape-lequel { margin-top: -18px; font-size: 14.5px; font-weight: 560; color: var(--doux); }
+.sauter { margin-top: -6px; }
+.ouverture em.voulue { background: #ffd66b; display: inline-flex; align-items: center; gap: 5px; } em.voulue svg.lucide { width: 13px; height: 13px; fill: currentColor; }
+.bilan-raretes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; color: var(--doux); }
+.bilan-raretes span::before { content: ''; display: inline-block; width: 9px; height: 9px; rotate: 45deg; border-radius: 2px; margin-right: 8px; background: var(--r); } .bilan-raretes b { color: #fff; }
+.etape-bilan.long { grid-template-columns: minmax(0, 1fr); align-content: start; padding-bottom: 0; } .etape-bilan.long ul { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
+.etape-bilan.long li { content-visibility: auto; contain-intrinsic-size: 138px 230px; }
+.etape-bilan.long .boutons { position: sticky; bottom: 0; z-index: 4; justify-self: stretch; margin: 0 -24px; padding: 34px 0 calc(22px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, #07060e 52%); pointer-events: none; } .etape-bilan.long .boutons > * { pointer-events: auto; }
+
+/* ——— défis et cartes recherchées ——— */
+.defis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.defis li { position: relative; display: grid; align-content: space-between; justify-items: start; gap: 12px; min-height: 104px; padding: 17px 18px 20px; border-radius: 18px; overflow: hidden; background: var(--carte); box-shadow: var(--reflet); }
+.defis b { font-weight: 600; } .defis i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, #b79bff, #ff9be6) 0 0 / calc(var(--p) * 100%) 100% no-repeat, var(--plein); }
+.defis .reussi { background: color-mix(in srgb, #8d5bff 26%, var(--carte)); } .defis .pris b { color: var(--doux); font-weight: 520; }
+.defi-fait { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 560; } .defi-fait svg.lucide { width: 17px; height: 17px; }
+.recherchees { grid-template-columns: repeat(3, 156px); }
+section > p > svg.lucide { width: 15px; height: 15px; display: inline; vertical-align: -2px; }
+.album-manque > svg.album-voulue { position: absolute; z-index: 2; left: 50%; top: 12%; width: 26px; height: 26px; margin-left: -13px; color: #ffd66b; fill: #ffd66b; }
+@media (max-width: 760px) {
+  .combien { flex-wrap: wrap; gap: 10px 14px; padding: 14px 18px 4px; } .combien .bouton.fort { width: 100%; }
+  .defis { grid-template-columns: 1fr; gap: 10px; } .defis li { min-height: 0; grid-template-columns: 1fr auto; align-items: center; }
+  .recherchees { grid-template-columns: repeat(3, 1fr); }
+  .etape-bilan.long ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } .etape-bilan.long li { contain-intrinsic-size: 112px 196px; }
+  .etape-cartes { gap: 26px; }
+}

@@ -1,7 +1,7 @@
 /** Les boosters qui t'attendent, posés sur leur étagère, et l'album de tes cartes. */
-import { ChevronRight, Gem, Gift, ImagePlus, Maximize2, Scale, Search, Volume2, VolumeX, X } from 'lucide-react'
+import { Check, ChevronRight, Gem, Gift, ImagePlus, Maximize2, Minus, Plus, Scale, Star, Search, Volume2, VolumeX, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { ATTENTE, marquerVues, NOTES_POUR_UN_DORE, PRIX_DORE, RESERVE, useAlbum, useBoosters, useCartes, useEclats, useJeu, useOfferts, type Possedee } from '../cartes/album'
+import { ATTENTE, marquerVues, NOTES_POUR_UN_DORE, prendreDefi, PRIX_DEFI, PRIX_DORE, RESERVE, useAlbum, useBoosters, useCartes, useDefis, useEclats, useJeu, useOfferts, VOULUES, type Possedee } from '../cartes/album'
 import { CartePenchee, ICONE_GENRE } from '../cartes/Carte'
 import { CarteEnGrand } from '../cartes/CarteEnGrand'
 import { NIVEAUX, NOM_GENRE, PATIENCE, RARETES, type Carte as Donnees, type Genre, type Rarete } from '../cartes/cartes'
@@ -10,11 +10,12 @@ import { Paquet } from '../cartes/Paquet'
 import { Vitrine } from '../cartes/Vitrine'
 import { basculerSons } from '../cartes/sons'
 import { changerImageCarte } from '../cartes/autresImages'
+import { annoncer } from '../composants/annonces'
 import { ouvrirMenu } from '../composants/menu'
 import { Chat } from '../composants/Chat'
 import { Defilant } from '../composants/Defilant'
 import { Page } from '../composants/Page'
-import { useReglage } from '../donnees/collection'
+import { useProfil, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { simplifier } from '../modele'
 import { CaseAlbum, TuileSet, useSets } from './Sets'
@@ -31,6 +32,8 @@ export function Boosters() {
       actions={<button className="rond" aria-label={sons ? 'Couper le son' : 'Remettre le son'} title={sons ? 'Couper le son' : 'Remettre le son'} onClick={basculerSons}>{sons ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}</button>}>
       <Presentoir cartes={cartes} album={album} />
       <Gains eclats={useEclats(cartes, album)} />
+      <Defis />
+      {cartes && <Recherchees cartes={cartes} album={album} />}
       <Vitrine invite />
       <ApercuSets />
       {cartes && <Album cartes={cartes} album={album} />}
@@ -56,6 +59,68 @@ function Gains({ eclats }: { eclats: number }) {
         <ChevronRight aria-hidden="true" />
       </a>
       <p className="gain-eclats"><Gem aria-hidden="true" /> <b className="chiffres">{eclats.toLocaleString('fr-FR')}</b> éclat{eclats > 1 ? 's' : ''} <span className="doux">pour un booster doré, ou pour fabriquer une carte qui te manque.</span></p>
+    </section>
+  )
+}
+
+/** « J'en ouvre combien ? » De 1 à tout ce qui est prêt. */
+function Combien({ max, pret }: { max: number; pret: boolean }) {
+  // null = tous : le nombre suit tout seul quand un nouveau booster arrive
+  const [choix, setChoix] = useState<number | null>(null)
+  const [saisie, setSaisie] = useState<string | null>(null)
+  const n = Math.min(choix ?? max, max)
+  const choisir = (v: number) => { setSaisie(null); setChoix(v >= max ? null : Math.max(1, v)) }
+  const taper = (v: string) => { setSaisie(v); const x = parseInt(v, 10); if (x > 0) setChoix(x >= max ? null : x) }
+  return (
+    <form className="combien" onSubmit={(e) => { e.preventDefault(); setSaisie(null); setChoix(null); void lancerBooster(false, n) }}>
+      <label htmlFor="combien-nombre">En ouvrir</label>
+      <span className="combien-choix">
+        <button type="button" aria-label="Un de moins" disabled={n <= 1} onClick={() => choisir(n - 1)}><Minus aria-hidden="true" /></button>
+        <input id="combien-nombre" inputMode="numeric" autoComplete="off" value={saisie ?? n} onFocus={(e) => e.target.select()} onChange={(e) => taper(e.target.value.replace(/\D/g, '').slice(0, 3))} onBlur={() => setSaisie(null)} />
+        <button type="button" aria-label="Un de plus" disabled={n >= max} onClick={() => choisir(n + 1)}><Plus aria-hidden="true" /></button>
+      </span>
+      <input type="range" id="combien-barre" aria-label="Nombre de boosters à ouvrir" min={1} max={max} value={n} onChange={(e) => choisir(Number(e.target.value))} style={{ '--p': (n - 1) / (max - 1) } as CSSProperties} />
+      <button className="bouton fort" disabled={!pret}>{n === max ? `Ouvrir les ${n}` : n > 1 ? `Ouvrir ${n} boosters` : 'Ouvrir 1 booster'}</button>
+    </form>
+  )
+}
+
+/** Trois petits défis par jour. */
+function Defis() {
+  const defis = useDefis()
+  const tous = defis.every((d) => d.pris)
+  async function prendre(cle: number) {
+    const dernier = await prendreDefi(cle)
+    if (dernier !== null) annoncer(dernier ? `+${PRIX_DEFI} éclats, et un booster doré pour avoir tout fini\u00a0!` : `+${PRIX_DEFI} éclats.`)
+  }
+  return (
+    <section>
+      <div className="titre-section"><h2>Défis du jour</h2><p className="doux">{tous ? 'Tout est fait, reviens demain.' : 'Les trois finis\u00a0: un booster doré.'}</p></div>
+      <ul className="defis">
+        {defis.map((d) => (
+          <li key={d.cle} className={d.pris ? 'pris' : d.fait >= d.but ? 'reussi' : ''} style={{ '--p': d.fait / d.but } as CSSProperties}>
+            <b>{d.nom}</b>
+            {d.pris ? <span className="defi-fait"><Check aria-hidden="true" /> Récupéré</span> : d.fait >= d.but ? <button className="bouton fort" onClick={() => void prendre(d.cle)}>Récupérer {PRIX_DEFI} éclats</button> : <span className="doux chiffres">{d.fait} / {d.but}</span>}
+            <i aria-hidden="true" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Les cartes que tu cherches : elles sortent plus souvent. */
+function Recherchees({ cartes, album }: { cartes: Donnees[]; album: Map<string, Possedee> }) {
+  const { voulues } = useProfil()
+  const [zoom, setZoom] = useState<Donnees | null>(null)
+  const liste = cartes.filter((c) => voulues.includes(c.cle) && !album.has(c.cle))
+  if (!album.size) return null
+  return (
+    <section>
+      <h2>Tu recherches</h2>
+      {liste.length ? <ul className="album-grille recherchees">{liste.map((c) => <li key={c.cle}><CaseAlbum c={c} voir={() => setZoom(c)} /></li>)}</ul>
+        : <p className="doux">Ouvre une carte qui te manque et touche «&nbsp;<Star aria-label="étoile" /> Je la cherche&nbsp;»&nbsp;: elle sortira bien plus souvent. {VOULUES} au maximum. <button className="lien" onClick={() => { filtres.changer({ ...filtres.lire(), manquantes: true }); document.querySelector('.album')?.scrollIntoView({ behavior: 'smooth' }) }}>Voir les manquantes</button></p>}
+      {zoom && <CarteEnGrand c={zoom} fermer={() => setZoom(null)} />}
     </section>
   )
 }
@@ -97,10 +162,11 @@ function Presentoir({ cartes, album }: { cartes: Donnees[] | null; album: Map<st
         <div className="planche-dessus" />
         <div className="planche-chant">
           <span className="presentoir-texte" role="status">{n ? <><b>{n} booster{n > 1 ? 's' : ''} prêt{n > 1 ? 's' : ''}</b><i>{plein ? `Réserve pleine (${RESERVE})` : <>Prochain dans <span className="chiffres">{duree(reste)}</span></>}</i></> : <><b>Prochain booster dans <span className="chiffres">{duree(reste)}</span></b></>}</span>
-          <span className="presentoir-eclats" title={`Tes doublons donnent des éclats. ${PRIX_DORE} éclats = un booster doré, avec une épique garantie.`}><b>{offerts > 1 ? `${offerts} dorés offerts` : offerts ? 'Doré offert' : assez ? 'Booster doré prêt' : 'Booster doré'}</b><i className="chiffres">{offerts ? 'grâce à tes notes' : `${Math.min(eclats, 9999)} / ${PRIX_DORE} éclats`}</i></span>
+          <span className="presentoir-eclats" title={`Tes doublons donnent des éclats. ${PRIX_DORE} éclats = un booster doré, avec une épique garantie.`}><b>{offerts > 1 ? `${offerts} dorés offerts` : offerts ? 'Doré offert' : assez ? 'Booster doré prêt' : 'Booster doré'}</b><i className="chiffres">{offerts ? 'cadeau' : `${Math.min(eclats, 9999)} / ${PRIX_DORE} éclats`}</i></span>
         </div>
         {!plein && <span className="presentoir-jauge" style={{ '--p': 1 - reste / ATTENTE } as CSSProperties} aria-hidden="true" />}
       </div>
+      {n > 1 && <Combien max={n} pret={!!cartes} />}
       <p className="presentoir-mot">{ouverts ? `Légendaire garantie dans ${Math.max(1, PATIENCE - sansLegendaire)} booster${PATIENCE - sansLegendaire > 1 ? 's' : ''} au plus.` : 'Trois boosters offerts pour commencer. Touche un paquet\u00a0!'}</p>
     </section>
   )

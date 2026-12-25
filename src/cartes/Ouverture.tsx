@@ -1,12 +1,12 @@
 /** L'ouverture d'un booster : on déchire l'emballage, les cartes sortent, on les retourne une par une. */
-import { ChevronsRight, Library, Volume2, VolumeX, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
-import { useReglage } from '../donnees/collection'
+import { ChevronsRight, FastForward, Library, Star, Volume2, VolumeX, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Pointeur } from 'react'
+import { useProfil, useReglage } from '../donnees/collection'
 import { aller, routeActuelle } from '../route'
 import { ouverture, ouvrirBooster, useBoosters, useOuverture, type Tirage } from './album'
 import { Carte, CartePenchee, preparerImage, Recto, Verso } from './Carte'
 import { CarteEnGrand } from './CarteEnGrand'
-import { NOM_GENRE, RARETES, type Carte as Donnees } from './cartes'
+import { NIVEAUX, NOM_GENRE, RARETES, type Carte as Donnees } from './cartes'
 import { Etincelles } from './etincelles'
 import { Paquet, robeDe } from './Paquet'
 import { basculerSons, reveillerSons, sonCharge, sonCrisse, sonDechire, sonGlisse, sonRarete, sonRetourne } from './sons'
@@ -15,11 +15,12 @@ const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const dodo = (ms: number) => new Promise<void>((suite) => setTimeout(suite, ms))
 
 /** Lance l'ouverture depuis n'importe quel bouton. */
-export async function lancerBooster(dore = false) {
+export async function lancerBooster(dore = false, combien = 1) {
   reveillerSons()
-  const t = await ouvrirBooster(dore)
+  const t = await ouvrirBooster(dore, combien)
   if (!t) return
-  for (const { carte } of t.cartes) void preparerImage(carte)
+  // celles qu'on verra en premier, et celles où l'on peut sauter
+  for (const { carte } of t.cartes.filter((x, i) => i < 8 || x.carte.rarete >= 5).slice(0, 30)) void preparerImage(carte)
   ouverture.changer(t)
 }
 
@@ -33,7 +34,7 @@ export function montrerTirage(t: Tirage | null) {
 
 export function Ouverture() {
   const t = useOuverture()
-  return t && <Scene key={t.cartes.map((c) => c.carte.cle + c.n).join()} t={t} />
+  return t && <Scene key={t.cartes.slice(0, 12).map((c) => c.carte.cle + c.n).join() + t.cartes.length} t={t} />
 }
 
 type Phase = 'paquet' | 'cartes' | 'bilan'
@@ -151,7 +152,7 @@ function ADechirer({ t, robe, jeter, suite }: { t: Tirage; robe: number; jeter: 
           <span className="dechire-lumiere" />
         </CartePenchee>
       </div>
-      <p className="ouverture-aide">Déchire le haut du paquet</p>
+      <p className="ouverture-aide">{(t.boosters ?? 1) > 1 ? `Déchire celui-là, les ${t.boosters} s'ouvrent ensemble` : 'Déchire le haut du paquet'}</p>
     </div>
   )
 }
@@ -165,42 +166,61 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
   const carte = useRef<HTMLButtonElement>(null)
   const { carte: c, nouvelle, n } = t.cartes[i]
   const { couleur } = RARETES[c.rarete]
+  const plusieurs = (t.boosters ?? 1) > 1, voulues = useProfil().voulues, voulue = nouvelle && voulues.includes(c.cle)
+  // les images des suivantes arrivent pendant qu'on regarde celle-ci
+  useEffect(() => { for (const x of t.cartes.slice(i + 1, i + 5)) void preparerImage(x.carte) }, [i])
   useEffect(() => { vivant.current = true; const m = setTimeout(() => { occupe.current = false }, 420); carte.current?.focus({ preventScroll: true }); return () => { vivant.current = false; clearTimeout(m) } }, [])
 
+  /** Retourne la carte numéro k, avec le spectacle qui va avec sa rareté. */
+  async function reveler(k: number) {
+    const { rarete } = t.cartes[k].carte, teinte = RARETES[rarete].couleur
+    if (rarete >= 4 && !calme()) {
+      // une grosse carte se fait attendre
+      const attente = rarete === 4 ? 520 : rarete === 5 ? 1050 : rarete === 6 ? 1500 : 1900
+      setEtat('charge')
+      sonCharge(attente / 1000)
+      await dodo(attente)
+      if (!vivant.current) return
+    }
+    setEtat('face')
+    sonRetourne()
+    await dodo(calme() ? 0 : 210)
+    if (!vivant.current) return
+    sonRarete(rarete)
+    if (rarete >= 3) {
+      const r = carte.current!.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+      const teintes = rarete >= 6 ? ['#ff4f7b', '#ffbf3c', '#7dffb0', '#6bc7ff', '#c58bff', '#fff'] : [teinte, '#fff', teinte]
+      jeter(x, y, [0, 0, 0, 26, 70, 190, 340, 420][rarete], teintes, { force: [0, 0, 0, 420, 640, 950, 1200, 1300][rarete], duree: 0.8 + rarete * 0.18, taille: 2.6 + rarete * 0.3, poids: 180 })
+      if (rarete >= 5) navigator.vibrate?.([30, 40, 60])
+    }
+    await dodo(rarete >= 5 ? 700 : 200)
+  }
+  /** Pose la carte et fait venir la numéro k, face cachée. */
+  async function passerA(k: number) {
+    setEtat('part')
+    sonGlisse()
+    await dodo(calme() ? 0 : 230)
+    if (!vivant.current) return
+    if (k >= t.cartes.length) return suite()
+    setI(k)
+    setEtat('dos')
+    await dodo(120)
+  }
   async function toucher() {
     if (occupe.current) return
     occupe.current = true
-    if (etat === 'dos') {
-      if (c.rarete >= 4 && !calme()) {
-        // une grosse carte se fait attendre
-        const attente = c.rarete === 4 ? 520 : c.rarete === 5 ? 1050 : c.rarete === 6 ? 1500 : 1900
-        setEtat('charge')
-        sonCharge(attente / 1000)
-        await dodo(attente)
-        if (!vivant.current) return
-      }
-      setEtat('face')
-      sonRetourne()
-      await dodo(calme() ? 0 : 210)
-      if (!vivant.current) return
-      sonRarete(c.rarete)
-      if (c.rarete >= 3) {
-        const r = carte.current!.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
-        const teintes = c.rarete >= 6 ? ['#ff4f7b', '#ffbf3c', '#7dffb0', '#6bc7ff', '#c58bff', '#fff'] : [couleur, '#fff', couleur]
-        jeter(x, y, [0, 0, 0, 26, 70, 190, 340, 420][c.rarete], teintes, { force: [0, 0, 0, 420, 640, 950, 1200, 1300][c.rarete], duree: 0.8 + c.rarete * 0.18, taille: 2.6 + c.rarete * 0.3, poids: 180 })
-        if (c.rarete >= 5) navigator.vibrate?.([30, 40, 60])
-      }
-      await dodo(c.rarete >= 5 ? 700 : 200)
-    } else {
-      setEtat('part')
-      sonGlisse()
-      await dodo(calme() ? 0 : 230)
-      if (!vivant.current) return
-      if (i === t.cartes.length - 1) return suite()
-      setI(i + 1)
-      setEtat('dos')
-      await dodo(120)
-    }
+    await (etat === 'dos' ? reveler(i) : passerA(i + 1))
+    occupe.current = false
+  }
+  /** Saute à la prochaine légendaire ou mieux (ou à une carte recherchée). S'il n'y en a plus, on va au bilan. */
+  async function sauter() {
+    if (occupe.current) return
+    occupe.current = true
+    const debut = etat === 'dos' ? i : i + 1
+    const k = t.cartes.findIndex((x, j) => j >= debut && (x.carte.rarete >= 5 || (x.nouvelle && voulues.includes(x.carte.cle))))
+    if (k < 0) return suite()
+    if (k !== i) { await passerA(k); await dodo(calme() ? 0 : 260) }
+    if (vivant.current) await reveler(k)
     occupe.current = false
   }
 
@@ -210,7 +230,7 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
       {c.rarete >= 4 && etat !== 'dos' && <span className="rayons" aria-hidden="true" />}
       {c.rarete >= 5 && etat === 'face' && <span className="eclair" aria-hidden="true" />}
       <div className="pile">
-        {t.cartes.slice(i + 1).map((x, k) => <span key={x.carte.cle} className="pile-dessous carte-objet" style={{ '--k': k + 1 } as CSSProperties}><Verso /></span>).reverse()}
+        {t.cartes.slice(i + 1, i + 6).map((_, k) => <span key={k} className="pile-dessous carte-objet" style={{ '--k': k + 1 } as CSSProperties}><Verso /></span>).reverse()}
         <button key={i} ref={carte} className={`a-retourner ${montree ? 'retournee' : ''} ${etat}`} onClick={() => void toucher()} onKeyDown={(e) => { if (e.key === 'ArrowRight') void toucher() }} aria-label={montree ? `${c.nom}, ${RARETES[c.rarete].nom.toLowerCase()}. Suivante` : `Retourner la carte ${i + 1} sur ${t.cartes.length}`} autoFocus>
           <CartePenchee force={montree ? 15 : 8}>
             <span className="deux-faces carte-objet">
@@ -222,10 +242,12 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
       </div>
       <div className="etape-legende" aria-live="polite">
         {montree ? (
-          <><b style={{ color: couleur }}>{RARETES[c.rarete].nom}</b><span>{c.rarete === 7 ? 'Set complet' : NOM_GENRE[c.genre].un}{nouvelle ? <em>Nouvelle</em> : <span className="doublon">Tu l'as {n} fois, +{RARETES[c.rarete].eclats} éclat{RARETES[c.rarete].eclats > 1 ? 's' : ''}</span>}</span></>
+          <><b style={{ color: couleur }}>{RARETES[c.rarete].nom}</b><span>{c.rarete === 7 ? 'Set complet' : NOM_GENRE[c.genre].un}{voulue ? <em className="voulue"><Star aria-hidden="true" /> Tu la cherchais</em> : nouvelle ? <em>Nouvelle</em> : <span className="doublon">Tu l'as {n} fois, +{RARETES[c.rarete].eclats} éclat{RARETES[c.rarete].eclats > 1 ? 's' : ''}</span>}</span></>
         ) : <span className="ouverture-aide">{i === 0 ? 'Touche la carte pour la retourner' : `Carte ${i + 1} sur ${t.cartes.length}`}</span>}
       </div>
-      <ol className="etape-points" aria-hidden="true">{t.cartes.map((x, k) => <li key={x.carte.cle} className={k < i || (k === i && montree) ? 'vue' : ''} style={{ '--r': RARETES[x.carte.rarete].couleur } as CSSProperties} />)}</ol>
+      {plusieurs && <p className="etape-lequel chiffres">Booster {Math.floor(i / 6) + 1} sur {t.boosters}</p>}
+      <ol className="etape-points" aria-hidden="true">{t.cartes.slice(Math.floor(i / 6) * 6, Math.floor(i / 6) * 6 + 6).map((x, k) => <li key={k} className={k < i % 6 || (k === i % 6 && montree) ? 'vue' : ''} style={{ '--r': RARETES[x.carte.rarete].couleur } as CSSProperties} />)}</ol>
+      {!t.sansPaquet && <button className="bouton verre sauter" onClick={() => void sauter()}><FastForward aria-hidden="true" /> Prochaine légendaire ou mieux</button>}
     </div>
   )
 }
@@ -234,14 +256,22 @@ function Bilan({ t, prets, fermer }: { t: Tirage; prets: number; fermer: () => v
   const [zoom, setZoom] = useState<Donnees | null>(null)
   const gagnes = t.cartes.reduce((s, x) => s + (x.nouvelle ? 0 : RARETES[x.carte.rarete].eclats), 0)
   const nouvelles = t.cartes.filter((x) => x.nouvelle).length
+  // plusieurs boosters : une carte tirée deux fois ne s'affiche qu'une fois, les plus belles d'abord, les nouvelles devant
+  const groupees = useMemo(() => {
+    const m = new Map<string, { carte: Donnees; nouvelle: boolean; n: number; gain: number }>()
+    for (const x of t.cartes) { const a = m.get(x.carte.cle); m.set(x.carte.cle, { carte: x.carte, nouvelle: x.nouvelle || !!a?.nouvelle, n: x.n, gain: (a?.gain ?? 0) + (x.nouvelle ? 0 : RARETES[x.carte.rarete].eclats) }) }
+    return [...m.values()].sort((a, b) => b.carte.rarete - a.carte.rarete || Number(b.nouvelle) - Number(a.nouvelle))
+  }, [t])
+  const raretes = NIVEAUX.map((r) => ({ r, n: t.cartes.filter((x) => x.carte.rarete === r).length })).filter((x) => x.n).reverse()
   return (
-    <div className="etape-bilan">
-      <h2>{t.sansPaquet ? (t.meilleure === 7 ? `Set ${t.cartes[0].carte.nom} terminé\u00a0!` : 'Elle est à toi') : nouvelles === 6 ? 'Que des nouvelles !' : nouvelles ? `${nouvelles} nouvelle${nouvelles > 1 ? 's' : ''} carte${nouvelles > 1 ? 's' : ''}` : 'Que des doublons, ça arrive'}</h2>
+    <div className={`etape-bilan ${groupees.length > 6 ? 'long' : ''}`}>
+      <h2>{t.sansPaquet ? (t.meilleure === 7 ? `Set ${t.cartes[0].carte.nom} terminé\u00a0!` : 'Elle est à toi') : nouvelles === t.cartes.length ? 'Que des nouvelles !' : nouvelles ? `${nouvelles} nouvelle${nouvelles > 1 ? 's' : ''} carte${nouvelles > 1 ? 's' : ''}` : 'Que des doublons, ça arrive'}</h2>
+      {(t.boosters ?? 1) > 1 && <p className="bilan-raretes">{raretes.map(({ r, n }) => <span key={r} style={{ '--r': RARETES[r].couleur } as CSSProperties}><b className="chiffres">{n}</b> {(n > 1 ? RARETES[r].plusieurs : RARETES[r].nom).toLowerCase()}</span>)}</p>}
       <ul>
-        {[...t.cartes].reverse().map(({ carte, nouvelle, n }, i) => (
-          <li key={carte.cle} style={{ '--i': i, '--r': RARETES[carte.rarete].couleur } as CSSProperties}>
+        {groupees.map(({ carte, nouvelle, n, gain }, i) => (
+          <li key={carte.cle} style={{ '--i': Math.min(i, 14), '--r': RARETES[carte.rarete].couleur } as CSSProperties}>
             <button onClick={() => setZoom(carte)} aria-label={`Voir ${carte.nom}`}><CartePenchee force={11}><Carte c={carte} /></CartePenchee></button>
-            <span className="bilan-legende">{nouvelle ? <em>Nouvelle</em> : <span>×{n}, +{RARETES[carte.rarete].eclats}</span>}</span>
+            <span className="bilan-legende">{nouvelle ? <em>Nouvelle{n > 1 && ` ×${n}`}</em> : <span>×{n}, +{gain}</span>}</span>
           </li>
         ))}
       </ul>
