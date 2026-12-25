@@ -30,7 +30,7 @@ await essayer('ordre gardé, nouvelle étagère', async () => {
   await clic(page.getByRole('button', { name: 'Sélectionner' }))
   const l = page.locator('.etagere').nth(1).locator('.place > a'); const noms = []
   for (const i of [4, 0, 2]) { await clic(l.nth(i)) } for (const i of [0, 2, 4]) noms.push(await l.nth(i).getAttribute('aria-label'))
-  await clic(action('Déplacer')); await clic(page.getByRole('menuitem', { name: 'Nouvelle étagère…' })); await attendre(700)
+  await clic(action('Déplacer')); await clic(page.getByRole('menuitem', { name: 'Nouvelle étagère…' })); await attendre(1500); await photo('nommer')
   await page.keyboard.type('Favoris'); await page.keyboard.press('Enter'); await attendre()
   const e = page.locator('.etagere[aria-label="Favoris"]')
   const la = await e.locator('.place > a').evaluateAll((x) => x.map((a) => a.getAttribute('aria-label'))); ok('étagère Favoris, dans l’ordre', la.join() === noms.join(), la)

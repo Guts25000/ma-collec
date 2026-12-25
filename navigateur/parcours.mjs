@@ -260,7 +260,7 @@ await essayer('réglages', async () => {
   verifier('thème et couleur', await page.evaluate(() => document.documentElement.dataset.theme === 'clair' && document.documentElement.dataset.accent === 'violet'))
 })
 if (!tel) await essayer('clavier', async () => {
-  await aller(page, '#/', 300); await page.keyboard.press('Control+k'); await page.waitForTimeout(400)
+  await aller(page, '#/', 300); await page.keyboard.press('Control+k'); await page.keyboard.type('zorglub'); await page.keyboard.press('Enter'); await page.waitForTimeout(400)
   verifier('Ctrl+K ouvre la recherche', await page.evaluate(() => document.activeElement?.id === 'ajouter-recherche'))
 })
 // rien ne dépasse sur le côté
