@@ -1,5 +1,5 @@
 /** Une carte, recto et verso. Toutes les tailles sont en « cqw » : elle reste nette de la vignette au plein écran. */
-import { BookOpen, Clapperboard, Gamepad2, MapPin, Sparkles, Swords, Tv, UserRound, type LucideIcon } from 'lucide-react'
+import { BookOpen, Clapperboard, Crown, Gamepad2, MapPin, Sparkles, Swords, Tv, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { json } from '../catalogues/http'
 import { stockage } from '../donnees/collection'
@@ -42,6 +42,12 @@ function useImage(c: Donnees) {
   return [url, secours] as const
 }
 
+/** un petit morceau de la mosaïque d'une carte ultime */
+function Tuile({ c }: { c: Donnees }) {
+  const [url, secours] = useImage(c)
+  return url ? <img className={c.cadre} src={url} alt="" referrerPolicy="no-referrer" decoding="async" draggable={false} onError={() => secours()} /> : <span />
+}
+
 export function Recto({ c: brute, vivante, forcee }: { c: Donnees; vivante?: boolean; /** pour essayer une image avant de la garder */ forcee?: string | null }) {
   const [origine, secours] = useImage(brute)
   const choisie = useImagesChoisies().get(cleImage(brute))
@@ -51,8 +57,8 @@ export function Recto({ c: brute, vivante, forcee }: { c: Donnees; vivante?: boo
   const c: Donnees = perso ? { ...brute, cadre: 'plein', large: false } : brute
   const [ratee, setRatee] = useState(false)
   useEffect(() => setRatee(false), [url])
-  const Icone = ICONE_GENRE[c.genre]
-  const image = url && !ratee && (
+  const Icone = c.rarete === 7 ? Crown : ICONE_GENRE[c.genre]
+  const image = c.mosaique && !perso ? <span className="carte-mosaique">{Array.from({ length: 12 }, (_, i) => <Tuile key={i} c={c.mosaique![i % c.mosaique!.length]} />)}</span> : url && !ratee && (
     <>
       {(c.cadre !== 'clair' && (c.cadre === 'detoure' || c.large)) && <img className="carte-fond" src={url} alt="" referrerPolicy="no-referrer" loading={vivante ? 'eager' : 'lazy'} decoding="async" />}
       <img className="carte-image" src={url} alt="" referrerPolicy="no-referrer" loading={vivante ? 'eager' : 'lazy'} decoding="async" draggable={false} onError={() => { if (perso || !secours()) setRatee(true) }} />
@@ -70,7 +76,7 @@ export function Recto({ c: brute, vivante, forcee }: { c: Donnees; vivante?: boo
       <span className="carte-gemmes" aria-hidden="true">{Array.from({ length: c.rarete }, (_, i) => <i key={i} />)}</span>
       <span className="carte-texte">
         <b className={c.nom.length > 26 ? 'long' : ''}>{c.nom}</b>
-        <span><span>{c.univers === c.nom ? NOM_GENRE[c.genre].un : c.univers}</span><i>{String(c.numero).padStart(3, '0')}</i></span>
+        <span><span>{c.univers === c.nom ? NOM_GENRE[c.genre].un : c.univers}</span>{c.numero > 0 && <i>{String(c.numero).padStart(3, '0')}</i>}</span>
       </span>
       <span className="carte-reflet" />
     </span>
@@ -117,4 +123,4 @@ export function CartePenchee({ children, className = '', force = 14, style }: { 
   )
 }
 
-export const Carte = ({ c }: { c: Donnees }) => <span className="carte"><Recto c={c} /></span>
+export const Carte = ({ c }: { c: Donnees }) => <span className="carte-objet"><Recto c={c} /></span>

@@ -1,9 +1,11 @@
 /** Ton compte : pseudo, photo, top 5, chiffres et activité. */
-import { Camera, ImagePlus, Play, Settings, Trash2 } from 'lucide-react'
+import { Camera, ImagePlus, Images, Play, Settings, Trash2 } from 'lucide-react'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { activites, cleJour, ilYA, raconter } from '../activite'
 import { imageVersAffiche } from '../composants/actions'
 import { annoncer } from '../composants/annonces'
+import { ouvrirFeuille } from '../composants/fenetre'
+import { Vitrine } from '../cartes/Vitrine'
 import { Avatar } from '../composants/Avatar'
 import { ICONE_TYPE } from '../composants/icones'
 import { gabarit } from '../composants/livre/composition'
@@ -11,7 +13,7 @@ import { Livre } from '../composants/livre/Livre'
 import { ouvrirMenu } from '../composants/menu'
 import { Page } from '../composants/Page'
 import { changerProfil, useCollection, useProfil } from '../donnees/collection'
-import { NOM_TYPE, TYPES, type Titre, type TypeOeuvre } from '../modele'
+import { meilleurs, NOM_TYPE, TYPES, type Titre, type TypeOeuvre } from '../modele'
 import { LigneJour } from './Calendrier'
 import { finisEn } from './Retro'
 
@@ -62,6 +64,7 @@ export function Compte() {
       <Chiffres titres={titres} />
       {annees.length > 0 && <p className="retros">{annees.map((a) => <a key={a} className="puce" href={`#/retro/${a}`}><span><Play aria-hidden="true" /> Rétro {a}</span></a>)}</p>}
       <Top titres={titres} />
+      <Vitrine />
       <div className="compte-colonnes">
         <Activite titres={titres} />
         <div className="compte-cote">
@@ -115,11 +118,12 @@ function Top({ titres }: { titres: Titre[] }) {
   const [type, setType] = useState<TypeOeuvre | null>(null)
   const notes = titres.filter((t) => t.note !== null)
   const presents = TYPES.filter((x) => notes.some((t) => t.type === x))
-  const top = notes.filter((t) => !type || t.type === type).sort((a, b) => b.note! - a.note! || (b.fini_le ?? b.modifie_le).localeCompare(a.fini_le ?? a.modifie_le)).slice(0, 5)
+  const top = meilleurs(titres, type)
   return (
     <section>
       <div className="titre-section">
         <h2>Ton top 5</h2>
+        {top.length > 0 && <button className="lien top-partage" onClick={() => ouvrirFeuille({ sorte: 'partage', quoi: { quoi: 'top', type } })}><Images aria-hidden="true" /> En faire une image</button>}
         {presents.length > 1 && (
           <div className="puces" role="group" aria-label="Top par type">
             <button className="puce" aria-pressed={!type} onClick={() => setType(null)}><span>Tout</span></button>

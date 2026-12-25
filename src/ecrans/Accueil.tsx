@@ -16,7 +16,9 @@ import { useNombrePrets } from '../cartes/album'
 import { CartePenchee } from '../cartes/Carte'
 import { lancerBooster } from '../cartes/Ouverture'
 import { Paquet } from '../cartes/Paquet'
+import { Vitrine } from '../cartes/Vitrine'
 import { Page } from '../composants/Page'
+import { PourToi } from '../composants/PourToi'
 import { teinteFiche } from '../composants/teintes'
 import { Vignette } from '../composants/Vignette'
 import { useAVenir } from '../donnees/avenir'
@@ -72,9 +74,13 @@ export function Accueil() {
         <div className="mini-meubles">{TYPES.map((type) => { const l = titres.filter((t) => t.type === type); return l.length ? <MiniMeuble key={type} type={type} titres={l} /> : null })}</div>
       </section>
 
+      <Vitrine />
+
       {annee && finisEn(titres, annee).length > 2 && <AnnonceRetro annee={annee} titres={finisEn(titres, annee)} />}
 
       {aFaire.length > 1 && <Pioche titres={aFaire} />}
+
+      <PourToi />
 
       {aVenir.length > 0 && (
         <section>

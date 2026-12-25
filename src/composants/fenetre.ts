@@ -15,6 +15,9 @@ export interface ImageLibre {
   autres: (signal: AbortSignal) => Promise<string[]>
 }
 
+/** Ce qu'on peut transformer en image à envoyer. */
+export type APartager = { quoi: 'top'; type: TypeOeuvre | null } | { quoi: 'carte'; carte: Carte } | { quoi: 'vitrine' }
+
 export type FeuilleOuverte =
   | { sorte: 'image'; id: string }
   | { sorte: 'dos'; id: string }
@@ -23,6 +26,7 @@ export type FeuilleOuverte =
   | { sorte: 'meuble'; type: TypeOeuvre }
   | { sorte: 'dates' }
   | { sorte: 'nouveautes' }
+  | { sorte: 'partage'; quoi: APartager }
 
 export const feuille = boite<FeuilleOuverte | null>(null)
 export const ouvrirFeuille = (f: FeuilleOuverte) => feuille.changer(f)

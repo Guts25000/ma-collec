@@ -1,5 +1,5 @@
 /** Les fenêtres par-dessus l'écran : changer une image, personnaliser une tranche, décorer un meuble, corriger les acteurs. */
-import { ClipboardPaste, Compass, GalleryVerticalEnd, Gem, ImagePlus, Plus, RotateCcw, Sparkles, Trash2, X, Zap, ZoomIn, type LucideIcon } from 'lucide-react'
+import { ClipboardPaste, Crown, Gamepad2, Gift, Hammer, ImagePlus, Images, Plus, RotateCcw, Sparkles, Store, Trash2, X, ZoomIn, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { autresImages } from '../catalogues/habillage'
 import { changerMeuble, changerReglage, modifier, reglages, trouver, useCollection, useMeuble, useReglage } from '../donnees/collection'
@@ -16,6 +16,7 @@ import { composer } from './livre/composition'
 import { Livre } from './livre/Livre'
 import { POLICES, policeDe } from './livre/polices'
 import { LUMIERES, MATIERES } from './matieres'
+import { Partage } from './Partage'
 import { Affiche } from './Vignette'
 
 export function Feuilles() {
@@ -24,6 +25,7 @@ export function Feuilles() {
   if (f.sorte === 'meuble') return <DecorerMeuble type={f.type} />
   if (f.sorte === 'dates') return <DatesManquantes />
   if (f.sorte === 'nouveautes') return <Nouveautes />
+  if (f.sorte === 'partage') return <Partage quoi={f.quoi} />
   if (f.sorte === 'image-libre') return <ChangerImage key={f.cible.cle} cible={pourImageLibre(f.cible)} />
   const t = trouver(f.id)
   if (!t) return null
@@ -79,7 +81,7 @@ const pourImageLibre = (x: ImageLibre): CibleImage => ({
   cadre: { l: 220, h: Math.round(220 * x.rapport) },
   actuelle: x.image,
   apercu: (choix) => x.carte
-    ? <span className="carte"><Recto c={x.carte} forcee={choix} vivante /></span>
+    ? <span className="carte-objet"><Recto c={x.carte} forcee={choix} vivante /></span>
     : <Affiche t={{ titre: x.titre, type: x.type, affiche: choix ?? x.image, logo: null, couleurs: null }} grande={choix} />,
   autres: x.autres,
   enregistrer: (image) => choisirImage(x.cle, image),
@@ -361,20 +363,21 @@ function DatesManquantes() {
 // ——— les nouveautés, montrées une fois après une grosse mise à jour ———
 
 function Nouveautes() {
-  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3') }
+  const fermer = () => { fermerFeuille(); void changerReglage('nouveautes', '3.1') }
   const liste: [LucideIcon, string, string][] = [
-    [Compass, 'Un catalogue par type', 'Plus de 40\u00a0000 films, séries, jeux, mangas et animés à parcourir, par genre ou par années.'],
-    [Zap, 'Coche tout ce que t’as vu', 'Un bouton sous chaque affiche. En «\u00a0Mode rapide\u00a0», il suffit de toucher l’affiche.'],
-    [GalleryVerticalEnd, 'Des boosters', 'Un toutes les 3 minutes, même appli fermée, avec 6 cartes dedans.'],
-    [Gem, 'Six raretés', 'De commune à mythique\u00a0: des œuvres, des persos, des objets et des lieux cultes.'],
-    [Sparkles, 'Rien n’est perdu', 'Tes doublons donnent des éclats, et les éclats des boosters dorés.'],
-    [ImagePlus, 'Ton image à toi', 'Une image te plaît pas\u00a0? Change-la sur n’importe quelle carte ou affiche du catalogue.'],
+    [Store, 'Ta vitrine', 'Expose tes plus belles cartes sur l’accueil, à côté de tes livres.'],
+    [Gift, 'Ta collec’ te récompense', 'Un titre fini\u00a0: un booster. Dix titres notés\u00a0: un doré. Tes notes d’avant comptent déjà.'],
+    [Crown, 'Des sets à compléter', 'Toutes les cartes d’un univers, et une carte ultime introuvable ailleurs.'],
+    [Hammer, 'Fabrique ce qui te manque', 'Avec tes éclats. Le mini-jeu «\u00a0Plus ou moins\u00a0» en fait gagner.'],
+    [Sparkles, 'Ça devrait te plaire', 'Des idées selon tes notes, avec la raison à chaque fois.'],
+    [Gamepad2, 'Ta bibliothèque Steam', 'Tes jeux et tes heures d’un coup, depuis les réglages.'],
+    [Images, 'Des images à partager', 'Ton top 5, une carte ou ta vitrine, au format story.'],
   ]
   return (
-    <Feuille titre="Ma Collec' 3" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
+    <Feuille titre="Ma Collec' 3.1" large={720} gauche={<span />} droite={<span />} fermer={fermer}>
       <div className="nouveautes">
         <img src="./icone-192.png" alt="" />
-        <h3>Balade-toi, coche, et ouvre des boosters</h3>
+        <h3>Tes cartes et ta collec' marchent ensemble</h3>
         <ul>{liste.map(([Icone, nom, texte]) => <li key={nom}><Icone aria-hidden="true" /><span><b>{nom}</b><span className="doux">{texte}</span></span></li>)}</ul>
         <button className="bouton fort grand" onClick={fermer}>C'est parti</button>
       </div>

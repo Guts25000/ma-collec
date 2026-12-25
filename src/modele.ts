@@ -387,3 +387,7 @@ export function correspond(t: Titre, q: string): boolean {
   }
   return texte.includes(q)
 }
+
+/** Les cinq mieux notés ; à égalité, le dernier fini passe devant. */
+export const meilleurs = (titres: Titre[], type: TypeOeuvre | null, combien = 5) =>
+  titres.filter((t) => t.note !== null && (!type || t.type === type)).sort((a, b) => b.note! - a.note! || (b.fini_le ?? b.modifie_le).localeCompare(a.fini_le ?? a.modifie_le)).slice(0, combien)

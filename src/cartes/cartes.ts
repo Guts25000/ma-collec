@@ -3,7 +3,8 @@ import { adresseImage } from '../catalogues/catalogue'
 import { simplifier, type TypeOeuvre } from '../modele'
 import source from '../catalogues/donnees/cartes.json?url'
 
-export type Rarete = 1 | 2 | 3 | 4 | 5 | 6
+/** 7 = ultime : la récompense d'un set complet, jamais dans un booster */
+export type Rarete = 1 | 2 | 3 | 4 | 5 | 6 | 7
 export type Genre = TypeOeuvre | 'perso' | 'objet' | 'lieu'
 export const RARETES: Record<Rarete, { nom: string; plusieurs: string; couleur: string; eclats: number }> = {
   1: { nom: 'Commune', plusieurs: 'Communes', couleur: '#a3adba', eclats: 1 },
@@ -12,7 +13,10 @@ export const RARETES: Record<Rarete, { nom: string; plusieurs: string; couleur: 
   4: { nom: 'Épique', plusieurs: 'Épiques', couleur: '#b46bff', eclats: 25 },
   5: { nom: 'Légendaire', plusieurs: 'Légendaires', couleur: '#ffbf3c', eclats: 80 },
   6: { nom: 'Mythique', plusieurs: 'Mythiques', couleur: '#ff4f7b', eclats: 250 },
+  7: { nom: 'Ultime', plusieurs: 'Ultimes', couleur: '#dff3ff', eclats: 0 },
 }
+/** Ce que coûte une carte qu'on fabrique, en éclats. */
+export const PRIX: Record<Rarete, number> = { 1: 15, 2: 40, 3: 100, 4: 250, 5: 700, 6: 2000, 7: Infinity }
 export const NIVEAUX = [1, 2, 3, 4, 5, 6] as Rarete[]
 export const NOM_GENRE: Record<Genre, { un: string; plusieurs: string }> = {
   film: { un: 'Film', plusieurs: 'Films' }, serie: { un: 'Série', plusieurs: 'Séries' }, jeu: { un: 'Jeu', plusieurs: 'Jeux' }, manga: { un: 'Manga', plusieurs: 'Mangas' }, anime: { un: 'Animé', plusieurs: 'Animés' },
@@ -38,6 +42,8 @@ export interface Carte {
   oeuvre?: { source: string; id: string; annee: number }
   /** sa page sur le wiki de son univers : c'est là qu'on trouve d'autres images */
   wiki?: { nom: string; page: string }
+  /** carte ultime : les cartes du set, en mosaïque derrière le nom */
+  mosaique?: Carte[]
 }
 /** [clé, genre, rareté, nom, univers, image, cadre, large, source, id, année, wiki, page] : 0 quand il n'y en a pas */
 type Ligne = [string, Genre, Rarete, string, string, string, 0 | 1 | 2, 0 | 1, (string | 0)?, (string | 0)?, number?, string?, string?]

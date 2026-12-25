@@ -10,6 +10,7 @@
     "sql:allow-execute",
     "dialog:allow-save",
     "fs:allow-write-text-file",
+    "fs:allow-write-file",
     "updater:default",
     "process:allow-restart",
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] },

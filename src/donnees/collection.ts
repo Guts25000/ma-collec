@@ -69,7 +69,8 @@ async function enregistrer(liste: Titre[], aEnvoyer = true) {
 /** L'heure doit toujours avancer, même si l'horloge de l'appareil a reculé. */
 const heureApres = (avant: string) => new Date(Math.max(Date.now(), Date.parse(avant) + 1)).toISOString()
 
-export async function ajouter(base: Parameters<typeof nouveauTitre>[0]): Promise<Titre> {
+/** Un nouveau titre avec son histoire de départ. */
+function preparer(base: Parameters<typeof nouveauTitre>[0]): Titre {
   const ancien = titres.lire().find((t) => t.id === identifiant(base.type, base.source_api, base.id_api))
   const t = nouveauTitre(base)
   const h: Evenement[] = [{ le: t.ajoute_le, quoi: 'ajout' }]
@@ -78,8 +79,24 @@ export async function ajouter(base: Parameters<typeof nouveauTitre>[0]): Promise
   if (t.statut === 'fini' && t.fini_le) h.push({ le: t.fini_le, quoi: 'fin' })
   t.historique = h
   if (ancien) t.modifie_le = heureApres(ancien.modifie_le) // rajouté après avoir été supprimé
+  return t
+}
+
+export async function ajouter(base: Parameters<typeof nouveauTitre>[0]): Promise<Titre> {
+  const t = preparer(base)
   await enregistrer([t])
   return t
+}
+
+/** Plein de titres en une seule écriture (import Steam). */
+export async function ajouterPlusieurs(bases: Parameters<typeof nouveauTitre>[0][]): Promise<Titre[]> {
+  const l = bases.map(preparer)
+  await enregistrer(l)
+  return l
+}
+/** Des changements différents pour chaque titre, en une seule écriture. */
+export async function modifierChacun(changements: Map<string, Partial<Titre>>) {
+  await enregistrer(titres.lire().filter((t) => changements.has(t.id)).map((t) => { const m = heureApres(t.modifie_le); return { ...appliquer(t, changements.get(t.id)!, m), modifie_le: m } }))
 }
 
 const MAX_HISTORIQUE = 80
@@ -311,11 +328,13 @@ export function useMeuble(type: TypeOeuvre): Meuble {
 }
 export const changerMeuble = (type: TypeOeuvre, c: Partial<Meuble>) => changerObjet(idMeuble(type), 'meuble', { ...c })
 
-export interface Profil { pseudo: string; photo: string | null; phrase: string; couverture: string | null; top: string[] | null }
-const PROFIL_VIDE: Profil = { pseudo: '', photo: null, phrase: '', couverture: null, top: null }
+export interface Profil { pseudo: string; photo: string | null; phrase: string; couverture: string | null; top: string[] | null; /** les cartes exposées, dans l'ordre */ vitrine: string[]; /** les idées qui ne te disent rien */ ecartes: string[] }
+const PROFIL_VIDE: Profil = { vitrine: [], ecartes: [], pseudo: '', photo: null, phrase: '', couverture: null, top: null }
 const ID_PROFIL = identifiant('film', 'profil', 'moi')
 export function useProfil(): Profil {
   const o = useBoite(objets).find((x) => x.id === ID_PROFIL)
   return { ...PROFIL_VIDE, ...(o?.donnees as Partial<Profil> | undefined) }
 }
+/** Le profil tel qu'il est maintenant, hors de l'écran. */
+export const profilActuel = (): Profil => ({ ...PROFIL_VIDE, ...(objets.lire().find((x) => x.id === ID_PROFIL)?.donnees as Partial<Profil> | undefined) })
 export const changerProfil = (c: Partial<Profil>) => changerObjet(ID_PROFIL, 'profil', { ...c })

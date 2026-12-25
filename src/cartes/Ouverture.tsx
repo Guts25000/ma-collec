@@ -23,6 +23,14 @@ export async function lancerBooster(dore = false) {
   ouverture.changer(t)
 }
 
+/** Montre une carte fabriquée ou la récompense d'un set. */
+export function montrerTirage(t: Tirage | null) {
+  if (!t) return
+  reveillerSons()
+  for (const { carte } of t.cartes) void preparerImage(carte)
+  ouverture.changer(t)
+}
+
 export function Ouverture() {
   const t = useOuverture()
   return t && <Scene key={t.cartes.map((c) => c.carte.cle + c.n).join()} t={t} />
@@ -31,7 +39,7 @@ export function Ouverture() {
 type Phase = 'paquet' | 'cartes' | 'bilan'
 
 function Scene({ t }: { t: Tirage }) {
-  const [phase, setPhase] = useState<Phase>('paquet')
+  const [phase, setPhase] = useState<Phase>(t.sansPaquet ? 'cartes' : 'paquet')
   const boite = useRef<HTMLDialogElement>(null)
   const toile = useRef<HTMLCanvasElement>(null)
   const moteur = useRef<Etincelles | null>(null)
@@ -51,7 +59,7 @@ function Scene({ t }: { t: Tirage }) {
   const jeter: Etincelles['jeter'] = useCallback((...a) => moteur.current?.jeter(...a), [])
 
   return (
-    <dialog ref={boite} className={`ouverture phase-${phase}`} aria-label="Ouverture d'un booster" style={{ ...robeDe(ouverts - 1, t.dore), '--lueur': RARETES[t.meilleure].couleur } as CSSProperties}
+    <dialog ref={boite} className={`ouverture phase-${phase}`} aria-label={t.sansPaquet ? 'Ta nouvelle carte' : "Ouverture d'un booster"} style={{ ...robeDe(ouverts - 1, t.dore), '--lueur': RARETES[t.meilleure].couleur } as CSSProperties}
       // Échap ne jette rien : les cartes sont déjà à toi, on passe juste au bilan
       onCancel={(e) => { e.preventDefault(); if (phase === 'bilan') fermer(); else setPhase('bilan') }}>
       <span className="ouverture-halo" aria-hidden="true" />
@@ -165,7 +173,7 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
     if (etat === 'dos') {
       if (c.rarete >= 4 && !calme()) {
         // une grosse carte se fait attendre
-        const attente = c.rarete === 4 ? 520 : c.rarete === 5 ? 1050 : 1500
+        const attente = c.rarete === 4 ? 520 : c.rarete === 5 ? 1050 : c.rarete === 6 ? 1500 : 1900
         setEtat('charge')
         sonCharge(attente / 1000)
         await dodo(attente)
@@ -178,8 +186,8 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
       sonRarete(c.rarete)
       if (c.rarete >= 3) {
         const r = carte.current!.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
-        const teintes = c.rarete === 6 ? ['#ff4f7b', '#ffbf3c', '#7dffb0', '#6bc7ff', '#c58bff', '#fff'] : [couleur, '#fff', couleur]
-        jeter(x, y, [0, 0, 0, 26, 70, 190, 340][c.rarete], teintes, { force: [0, 0, 0, 420, 640, 950, 1200][c.rarete], duree: 0.8 + c.rarete * 0.18, taille: 2.6 + c.rarete * 0.3, poids: 180 })
+        const teintes = c.rarete >= 6 ? ['#ff4f7b', '#ffbf3c', '#7dffb0', '#6bc7ff', '#c58bff', '#fff'] : [couleur, '#fff', couleur]
+        jeter(x, y, [0, 0, 0, 26, 70, 190, 340, 420][c.rarete], teintes, { force: [0, 0, 0, 420, 640, 950, 1200, 1300][c.rarete], duree: 0.8 + c.rarete * 0.18, taille: 2.6 + c.rarete * 0.3, poids: 180 })
         if (c.rarete >= 5) navigator.vibrate?.([30, 40, 60])
       }
       await dodo(c.rarete >= 5 ? 700 : 200)
@@ -202,10 +210,10 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
       {c.rarete >= 4 && etat !== 'dos' && <span className="rayons" aria-hidden="true" />}
       {c.rarete >= 5 && etat === 'face' && <span className="eclair" aria-hidden="true" />}
       <div className="pile">
-        {t.cartes.slice(i + 1).map((x, k) => <span key={x.carte.cle} className="pile-dessous carte" style={{ '--k': k + 1 } as CSSProperties}><Verso /></span>).reverse()}
+        {t.cartes.slice(i + 1).map((x, k) => <span key={x.carte.cle} className="pile-dessous carte-objet" style={{ '--k': k + 1 } as CSSProperties}><Verso /></span>).reverse()}
         <button key={i} ref={carte} className={`a-retourner ${montree ? 'retournee' : ''} ${etat}`} onClick={() => void toucher()} onKeyDown={(e) => { if (e.key === 'ArrowRight') void toucher() }} aria-label={montree ? `${c.nom}, ${RARETES[c.rarete].nom.toLowerCase()}. Suivante` : `Retourner la carte ${i + 1} sur ${t.cartes.length}`} autoFocus>
           <CartePenchee force={montree ? 15 : 8}>
-            <span className="deux-faces carte">
+            <span className="deux-faces carte-objet">
               <Verso />
               <Recto c={c} vivante />
             </span>
@@ -214,7 +222,7 @@ function UneParUne({ t, jeter, suite }: { t: Tirage; jeter: Jeter; suite: () => 
       </div>
       <div className="etape-legende" aria-live="polite">
         {montree ? (
-          <><b style={{ color: couleur }}>{RARETES[c.rarete].nom}</b><span>{NOM_GENRE[c.genre].un}{nouvelle ? <em>Nouvelle</em> : <span className="doublon">Tu l'as {n} fois, +{RARETES[c.rarete].eclats} éclat{RARETES[c.rarete].eclats > 1 ? 's' : ''}</span>}</span></>
+          <><b style={{ color: couleur }}>{RARETES[c.rarete].nom}</b><span>{c.rarete === 7 ? 'Set complet' : NOM_GENRE[c.genre].un}{nouvelle ? <em>Nouvelle</em> : <span className="doublon">Tu l'as {n} fois, +{RARETES[c.rarete].eclats} éclat{RARETES[c.rarete].eclats > 1 ? 's' : ''}</span>}</span></>
         ) : <span className="ouverture-aide">{i === 0 ? 'Touche la carte pour la retourner' : `Carte ${i + 1} sur ${t.cartes.length}`}</span>}
       </div>
       <ol className="etape-points" aria-hidden="true">{t.cartes.map((x, k) => <li key={x.carte.cle} className={k < i || (k === i && montree) ? 'vue' : ''} style={{ '--r': RARETES[x.carte.rarete].couleur } as CSSProperties} />)}</ol>
@@ -228,7 +236,7 @@ function Bilan({ t, prets, fermer }: { t: Tirage; prets: number; fermer: () => v
   const nouvelles = t.cartes.filter((x) => x.nouvelle).length
   return (
     <div className="etape-bilan">
-      <h2>{nouvelles === 6 ? 'Que des nouvelles !' : nouvelles ? `${nouvelles} nouvelle${nouvelles > 1 ? 's' : ''} carte${nouvelles > 1 ? 's' : ''}` : 'Que des doublons, ça arrive'}</h2>
+      <h2>{t.sansPaquet ? (t.meilleure === 7 ? `Set ${t.cartes[0].carte.nom} terminé\u00a0!` : 'Elle est à toi') : nouvelles === 6 ? 'Que des nouvelles !' : nouvelles ? `${nouvelles} nouvelle${nouvelles > 1 ? 's' : ''} carte${nouvelles > 1 ? 's' : ''}` : 'Que des doublons, ça arrive'}</h2>
       <ul>
         {[...t.cartes].reverse().map(({ carte, nouvelle, n }, i) => (
           <li key={carte.cle} style={{ '--i': i, '--r': RARETES[carte.rarete].couleur } as CSSProperties}>
@@ -239,8 +247,8 @@ function Bilan({ t, prets, fermer }: { t: Tirage; prets: number; fermer: () => v
       </ul>
       {gagnes > 0 && <p className="doux">Tes doublons te rapportent {gagnes} éclat{gagnes > 1 ? 's' : ''}.</p>}
       <div className="boutons">
-        {prets > 0 && <button className="bouton fort grand" autoFocus onClick={() => void lancerBooster()}>Ouvrir le suivant <i className="chiffres">{prets}</i></button>}
-        <button className="bouton grand" autoFocus={!prets} onClick={() => { fermer(); if (routeActuelle().ecran !== 'boosters') aller('#/boosters') }}><Library aria-hidden="true" /> {routeActuelle().ecran === 'boosters' ? 'Ranger dans l’album' : 'Voir l’album'}</button>
+        {prets > 0 && !t.sansPaquet && <button className="bouton fort grand" autoFocus onClick={() => void lancerBooster()}>Ouvrir le suivant <i className="chiffres">{prets}</i></button>}
+        <button className="bouton grand" autoFocus={!prets} onClick={() => { fermer(); if (routeActuelle().ecran !== 'boosters') aller('#/boosters') }}><Library aria-hidden="true" /> {t.sansPaquet ? 'Parfait' : routeActuelle().ecran === 'boosters' ? 'Ranger dans l’album' : 'Voir l’album'}</button>
       </div>
       {zoom && <CarteEnGrand c={zoom} fermer={() => setZoom(null)} />}
     </div>

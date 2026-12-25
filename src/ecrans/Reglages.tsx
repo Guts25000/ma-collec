@@ -11,6 +11,7 @@ import { changerReglage, reglages, useCollection, useReglage } from '../donnees/
 import { useBoite } from '../donnees/etat'
 import { chercherMaj, etatMaj, installerMaj, versionInstallee } from '../donnees/maj'
 import { dansTauri } from '../catalogues/http'
+import { ImportSteam } from './ImportSteam'
 import { creerSauvegarde, importer } from '../donnees/sauvegarde'
 import { codeDeLiaison, etatSynchro, lireCodeDeLiaison, seConnecter, seDeconnecter, synchroniser } from '../synchro/moteur'
 
@@ -20,6 +21,7 @@ export function Reglages() {
       <Apparence />
       <Synchro />
       <CleTmdb />
+      <ImportSteam />
       <Sauvegarde />
       <Version />
       <Sources />

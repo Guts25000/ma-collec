@@ -2,6 +2,7 @@
 import { Bookmark, Check, EyeOff, ImagePlus, Search, X, Zap } from 'lucide-react'
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { catalogue, cataloguePret, versResultat, type Catalogue as Donnees, type Fiche } from '../catalogues/catalogue'
+import { ideesPourToi } from '../catalogues/idees'
 import { afficheTrouvee, demanderAffiche, useAffichesTrouvees } from '../catalogues/affiches'
 import { changerImageFiche } from '../cartes/autresImages'
 import { ouvrirMenu } from '../composants/menu'
@@ -12,14 +13,14 @@ import { ICONE_TYPE } from '../composants/icones'
 import { ICONE_STATUT, menuTitre } from '../composants/menus'
 import { Page } from '../composants/Page'
 import { Affiche } from '../composants/Vignette'
-import { changerReglage, etageresDuType, restaurer, supprimer, useCollection, useReglage } from '../donnees/collection'
+import { changerReglage, etageresDuType, profilActuel, tousLesTitres, restaurer, supprimer, useCollection, useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { annee, NOM_TYPE, nomStatut, simplifier, TYPES, type Statut, type Titre, type TypeOeuvre } from '../modele'
 import { aller, routeActuelle } from '../route'
 import { ApercuOuvert, chercherPourAjouter, voirApercu } from './Ajouter'
 
-type Tri = 'connus' | 'notes' | 'recents' | 'anciens' | 'titre'
-const TRIS: Record<Tri, string> = { connus: 'Les plus connus', notes: 'Les mieux notés', recents: 'Les plus récents', anciens: 'Les plus anciens', titre: 'De A à Z' }
+type Tri = 'pourtoi' | 'connus' | 'notes' | 'recents' | 'anciens' | 'titre'
+const TRIS: Record<Tri, string> = { pourtoi: 'Pour toi', connus: 'Les plus connus', notes: 'Les mieux notés', recents: 'Les plus récents', anciens: 'Les plus anciens', titre: 'De A à Z' }
 interface Filtres { texte: string; genre: number | null; decennie: number | null; tri: Tri }
 const VIDE: Filtres = { texte: '', genre: null, decennie: null, tri: 'connus' }
 /** gardés en mémoire : en revenant d'un aperçu, on retrouve ses filtres */
@@ -61,18 +62,21 @@ export function Catalogue({ type, apercu }: { type: TypeOeuvre; apercu: boolean 
   const derniereCle = useRef(cleFiltres)
   if (derniereCle.current !== cleFiltres) { derniereCle.current = cleFiltres; caches.current = possede }
 
+  // « Pour toi » : calculé une fois en le choisissant, pour que rien ne bouge pendant qu'on coche
+  const pourToi = useMemo(() => (donnees && f.tri === 'pourtoi' ? new Map(ideesPourToi(tousLesTitres(), { [type]: donnees }, new Set(profilActuel().ecartes), '', 500, false).map((x) => [x.f, x.raison])) : null), [donnees, f.tri])
   const { liste, decennies } = useMemo(() => {
     if (!donnees) return { liste: [], decennies: [] as number[] }
     const vues = new Set<number>()
     for (const x of donnees.fiches) if (x.annee) vues.add(Math.floor(x.annee / 10) * 10)
     let l = donnees.fiches.filter((x) => (f.genre === null || x.genres.includes(f.genre)) && (f.decennie === null || Math.floor(x.annee / 10) * 10 === f.decennie) && (!q || x.noms.includes(q)) && (!cacher || !caches.current(x)))
     if (q) { const debut = (x: Fiche) => (x.noms === q ? 0 : x.noms.startsWith(q) ? 1 : x.noms.includes(` ${q}`) ? 2 : 3); l = l.map((x, i) => ({ x, i, d: debut(x) })).sort((a, b) => a.d - b.d || a.i - b.i).map((y) => y.x) }
+    else if (pourToi) { const ici = new Set(l); l = [...pourToi.keys()].filter((x) => ici.has(x)) }
     else if (f.tri === 'notes') l = l.filter((x) => x.note).sort((a, b) => b.note - a.note)
     else if (f.tri === 'recents') l = l.filter((x) => x.annee).sort((a, b) => b.annee - a.annee)
     else if (f.tri === 'anciens') l = l.filter((x) => x.annee).sort((a, b) => a.annee - b.annee)
     else if (f.tri === 'titre') l = [...l].sort((a, b) => a.titre.localeCompare(b.titre, 'fr'))
     return { liste: l, decennies: [...vues].sort((a, b) => b - a) }
-  }, [donnees, q, f, cacher])
+  }, [donnees, q, f, cacher, pourToi])
   const aDesNotes = useMemo(() => !!donnees?.fiches.some((x) => x.note), [donnees])
   const deja = useMemo(() => donnees?.fiches.reduce((n, x) => n + (possede(x) ? 1 : 0), 0) ?? 0, [donnees, possede])
   const filtre = !!f.texte || f.genre !== null || f.decennie !== null
@@ -115,11 +119,12 @@ export function Catalogue({ type, apercu }: { type: TypeOeuvre; apercu: boolean 
       </div>
       {rapide && <p className="catalogue-astuce doux"><Zap aria-hidden="true" /> Touche une affiche pour la marquer «&nbsp;{FINI[type].toLowerCase()}&nbsp;», retouche-la pour l'enlever.</p>}
       {panne ? <div className="rien"><p>Le catalogue n'a pas pu s'ouvrir. Vérifie ta connexion et réessaie.</p></div>
+        : donnees && pourToi && !pourToi.size ? <div className="rien"><p>Note quelques {plusieurs.toLowerCase()} de ta collec' et reviens&nbsp;: je te sortirai des idées qui y ressemblent.</p></div>
         : donnees && !liste.length ? (
           <div className="rien"><p>{cacher && !filtre ? 'Tu as tout coché, respect.' : 'Rien ici avec ces filtres.'}</p>
             {f.texte.trim().length > 1 && <button className="bouton fort" onClick={() => chercherPourAjouter(f.texte.trim())}><Search aria-hidden="true" /> Chercher «&nbsp;{f.texte.trim()}&nbsp;» sur Internet</button>}
           </div>
-        ) : <Mur key={type} type={type} liste={liste} possede={possede} rapide={rapide} ranger={ranger} />}
+        ) : <Mur key={type} type={type} liste={liste} possede={possede} rapide={rapide} ranger={ranger} raisons={pourToi} />}
       {apercu && <ApercuOuvert />}
     </Page>
   )
@@ -130,7 +135,7 @@ export function Catalogue({ type, apercu }: { type: TypeOeuvre; apercu: boolean 
 const hauteurs = new Map<TypeOeuvre, number>()
 
 /** La grille : seules les rangées visibles sont dessinées, dix mille affiches défilent sans ramer. */
-function Mur({ type, liste, possede, rapide, ranger }: { type: TypeOeuvre; liste: Fiche[]; possede: (f: Fiche) => Titre | undefined; rapide: boolean; ranger: (f: Fiche, s: Statut) => void }) {
+function Mur({ type, liste, possede, rapide, ranger, raisons }: { raisons: Map<Fiche, string> | null; type: TypeOeuvre; liste: Fiche[]; possede: (f: Fiche) => Titre | undefined; rapide: boolean; ranger: (f: Fiche, s: Statut) => void }) {
   const cadre = useRef<HTMLDivElement>(null)
   const [largeur, setLargeur] = useState(0)
   const [vue, setVue] = useState<[number, number]>([0, 0])
@@ -174,7 +179,7 @@ function Mur({ type, liste, possede, rapide, ranger }: { type: TypeOeuvre; liste
           const n = debut + i
           return (
             <li key={f.cle} style={{ width: l, transform: `translate(${(n % colonnes) * (l + gx)}px, ${Math.floor(n / colonnes) * pas}px)` }}>
-              <Case f={f} t={possede(f)} type={type} rapide={rapide} ranger={ranger} />
+              <Case f={f} t={possede(f)} type={type} rapide={rapide} ranger={ranger} raison={raisons?.get(f)} />
             </li>
           )
         })}
@@ -183,7 +188,7 @@ function Mur({ type, liste, possede, rapide, ranger }: { type: TypeOeuvre; liste
   )
 }
 
-function Case({ f, t, type, rapide, ranger }: { f: Fiche; t: Titre | undefined; type: TypeOeuvre; rapide: boolean; ranger: (f: Fiche, s: Statut) => void }) {
+function Case({ f, t, type, rapide, ranger, raison }: { raison?: string; f: Fiche; t: Titre | undefined; type: TypeOeuvre; rapide: boolean; ranger: (f: Fiche, s: Statut) => void }) {
   // dans ta collec', c'est ton affiche ; sinon celle que tu as choisie ici, ou celle du catalogue
   const choisie = useImagesChoisies().get(f.cle)
   const trouvee = useAffichesTrouvees().get(f.cle) ?? null
@@ -202,7 +207,7 @@ function Case({ f, t, type, rapide, ranger }: { f: Fiche; t: Titre | undefined; 
         </span>
       )}
       <span className="vignette-titre">{f.titre}</span>
-      <span className="vignette-info">{[f.annee || null, f.note ? `${f.note} %` : null].filter(Boolean).join(', ')}</span>
+      <span className="vignette-info" title={raison}>{raison ?? [f.annee || null, f.note ? `${f.note} %` : null].filter(Boolean).join(', ')}</span>
     </div>
   )
 }

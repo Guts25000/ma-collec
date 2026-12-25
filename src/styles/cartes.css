@@ -5,7 +5,7 @@
 .penchee { display: block; perspective: 1000px; }
 .penchee-corps { display: block; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.5s var(--glisse); transform-style: preserve-3d; }
 .penchee[style*='--vif'] .penchee-corps { transition-duration: 0.09s; }
-.carte { display: block; position: relative; width: 100%; aspect-ratio: 63 / 88; }
+.carte-objet { display: block; position: relative; width: 100%; aspect-ratio: 63 / 88; }
 .carte-recto, .carte-verso { position: absolute; inset: 0; display: block; container-type: inline-size; border-radius: 5% / 3.58%; overflow: hidden; isolation: isolate; user-select: none; box-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 24px -8px rgb(0 0 0 / 0.6); }
 .deux-faces { transform-style: preserve-3d; }
 .deux-faces > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -126,7 +126,7 @@
 .album-nombre { position: absolute; right: 9px; top: 15%; min-width: 28px; height: 24px; padding: 0 8px; display: grid; place-items: center; border-radius: 99px; background: rgb(10 10 18 / 0.86); color: #fff; font-size: 12.5px; font-weight: 680; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); }
 .album-neuve { position: absolute; left: calc(50% - 6px); top: 4px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2.5px var(--fond); }
 .album-manque { position: relative; display: grid; }
-.album-manque > .carte { opacity: 0.32; filter: saturate(0.4); }
+.album-manque > .carte-objet { opacity: 0.32; filter: saturate(0.4); }
 .album-manque > span:last-child { position: absolute; inset: auto 10px 12px; text-align: center; font-size: 12.5px; font-weight: 560; line-height: 1.2; color: var(--doux); }
 .album > .bouton { justify-self: center; }
 

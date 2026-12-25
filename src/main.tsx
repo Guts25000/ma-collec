@@ -6,6 +6,7 @@ import './styles/meuble.css'
 import './styles/ecrans.css'
 import './styles/selection.css'
 import './styles/cartes.css'
+import './styles/plus.css'
 import { App } from './App'
 import { policesPretes } from './composants/livre/polices'
 import { dansTauri } from './catalogues/http'
@@ -27,9 +28,9 @@ Promise.all([chargerCollection(), Promise.race([policesPretes(), new Promise((su
     demarrerSynchro()
     assurerCompteur()
     // après la grosse mise à jour, on présente une fois ce qui a changé (pas à quelqu'un qui découvre l'appli)
-    if (reglages.lire().nouveautes !== '3') {
+    if (reglages.lire().nouveautes !== '3.1') {
       if (tousLesTitres().some((t) => !t.supprime)) setTimeout(() => ouvrirFeuille({ sorte: 'nouveautes' }), 900)
-      else void changerReglage('nouveautes', '3')
+      else void changerReglage('nouveautes', '3.1')
     }
     void enrichirLaCollec()
     setTimeout(() => void chercherMaj(true), 9000)

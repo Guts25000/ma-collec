@@ -1,20 +1,23 @@
 /** Les boosters qui t'attendent, posés sur leur étagère, et l'album de tes cartes. */
-import { ImagePlus, Maximize2, Search, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronRight, Gem, Gift, ImagePlus, Maximize2, Scale, Search, Volume2, VolumeX, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { ATTENTE, marquerVues, PRIX_DORE, RESERVE, useAlbum, useBoosters, useCartes, useEclats, type Possedee } from '../cartes/album'
-import { Carte, CartePenchee, ICONE_GENRE, Verso } from '../cartes/Carte'
+import { ATTENTE, marquerVues, NOTES_POUR_UN_DORE, PRIX_DORE, RESERVE, useAlbum, useBoosters, useCartes, useEclats, useJeu, useOfferts, type Possedee } from '../cartes/album'
+import { CartePenchee, ICONE_GENRE } from '../cartes/Carte'
 import { CarteEnGrand } from '../cartes/CarteEnGrand'
 import { NIVEAUX, NOM_GENRE, PATIENCE, RARETES, type Carte as Donnees, type Genre, type Rarete } from '../cartes/cartes'
 import { lancerBooster } from '../cartes/Ouverture'
 import { Paquet } from '../cartes/Paquet'
+import { Vitrine } from '../cartes/Vitrine'
 import { basculerSons } from '../cartes/sons'
 import { changerImageCarte } from '../cartes/autresImages'
 import { ouvrirMenu } from '../composants/menu'
 import { Chat } from '../composants/Chat'
+import { Defilant } from '../composants/Defilant'
 import { Page } from '../composants/Page'
 import { useReglage } from '../donnees/collection'
 import { boite, useBoite } from '../donnees/etat'
 import { simplifier } from '../modele'
+import { CaseAlbum, TuileSet, useSets } from './Sets'
 
 const duree = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
@@ -27,17 +30,54 @@ export function Boosters() {
     <Page titre="Boosters" className="boosters" sousTitre={cartes ? `${possedees} carte${possedees > 1 ? 's' : ''} sur ${cartes.length.toLocaleString('fr-FR')}` : 'Un instant…'}
       actions={<button className="rond" aria-label={sons ? 'Couper le son' : 'Remettre le son'} title={sons ? 'Couper le son' : 'Remettre le son'} onClick={basculerSons}>{sons ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}</button>}>
       <Presentoir cartes={cartes} album={album} />
+      <Gains eclats={useEclats(cartes, album)} />
+      <Vitrine invite />
+      <ApercuSets />
       {cartes && <Album cartes={cartes} album={album} />}
     </Page>
   )
 }
 
+/** D'où viennent les boosters et les éclats : ta vraie collec', et le mini-jeu. */
+function Gains({ eclats }: { eclats: number }) {
+  const { versDore } = useOfferts()
+  const { record, reste } = useJeu()
+  const encore = NOTES_POUR_UN_DORE - versDore
+  return (
+    <section className="gains">
+      <div className="carte gain-collec">
+        <Gift aria-hidden="true" />
+        <div><h3>Ta collec' te rapporte</h3><p className="doux">Finis un film, un jeu, une série&nbsp;: un booster offert. Encore {encore} note{encore > 1 ? 's' : ''} à mettre et tu gagnes un doré.</p>
+          <span className="gain-notes" aria-hidden="true">{Array.from({ length: NOTES_POUR_UN_DORE }, (_, i) => <i key={i} className={i < versDore ? 'oui' : ''} />)}</span></div>
+      </div>
+      <a className="carte gain-jeu" href="#/plus-ou-moins">
+        <Scale aria-hidden="true" />
+        <div><h3>Plus ou moins</h3><p className="doux">Deux affiches, une question. {reste > 0 ? <>Encore <span className="chiffres">{reste}</span> éclats à gagner aujourd'hui.</> : 'Éclats du jour tous gagnés, reste le record.'}{record > 0 && <> Ton record&nbsp;: <span className="chiffres">{record}</span>.</>}</p></div>
+        <ChevronRight aria-hidden="true" />
+      </a>
+      <p className="gain-eclats"><Gem aria-hidden="true" /> <b className="chiffres">{eclats.toLocaleString('fr-FR')}</b> éclat{eclats > 1 ? 's' : ''} <span className="doux">pour un booster doré, ou pour fabriquer une carte qui te manque.</span></p>
+    </section>
+  )
+}
+
+function ApercuSets() {
+  const sets = useSets()
+  const liste = sets?.filter((e) => e.a > 0).slice(0, 12) ?? []
+  if (!liste.length) return null
+  return (
+    <section>
+      <div className="titre-section"><h2>Tes sets</h2><a className="lien" href="#/boosters/sets">Voir les {sets!.length}</a></div>
+      <Defilant nom="Tes sets" className="sets-rangee">{liste.map((e) => <TuileSet key={e.s.cle} e={e} />)}</Defilant>
+    </section>
+  )
+}
+
 /** L'étagère aux boosters : un paquet arrive toutes les 3 minutes. */
 function Presentoir({ cartes, album }: { cartes: Donnees[] | null; album: Map<string, Possedee> }) {
-  const { n, plein, reste, ouverts, sansLegendaire } = useBoosters()
+  const { n, plein, reste, ouverts, sansLegendaire, cadeaux } = useBoosters()
   const eclats = useEclats(cartes, album)
   const montres = Math.min(n, 5)
-  const assez = eclats >= PRIX_DORE
+  const offerts = cadeaux.doresOfferts, assez = offerts > 0 || eclats >= PRIX_DORE
   return (
     <section className="presentoir meuble matiere-ebene" style={{ '--lampe': '#c9b6ff', '--allumee': 1, '--fil': '-260px', '--cote': '26px' } as CSSProperties} aria-label="Tes boosters">
       <div className="corniche" aria-hidden="true" />
@@ -48,15 +88,16 @@ function Presentoir({ cartes, album }: { cartes: Donnees[] | null; album: Map<st
             <button key={ouverts + i} className="presentoir-paquet" style={{ '--i': i } as CSSProperties} aria-label={i ? 'Ouvrir un booster' : `Ouvrir un booster, il t'en reste ${n}`} disabled={!cartes} onClick={() => void lancerBooster()}><CartePenchee force={10}><Paquet n={ouverts + i} /></CartePenchee></button>
           )) : <div className="presentoir-vide"><Chat /></div>}
         </div>
-        <button className={`presentoir-dore ${assez ? '' : 'pas-encore'}`} disabled={!assez} onClick={() => void lancerBooster(true)} aria-label={`Booster doré, ${PRIX_DORE} éclats. Tu en as ${eclats}`}>
+        <button className={`presentoir-dore ${assez ? '' : 'pas-encore'}`} disabled={!assez} onClick={() => void lancerBooster(true)} aria-label={offerts ? `Ouvrir un booster doré offert, il t'en reste ${offerts}` : `Booster doré, ${PRIX_DORE} éclats. Tu en as ${eclats}`}>
           <CartePenchee force={10}><Paquet dore /></CartePenchee>
+          {offerts > 0 && <i className="pastille">{offerts}</i>}
         </button>
       </div>
       <div className="planche">
         <div className="planche-dessus" />
         <div className="planche-chant">
           <span className="presentoir-texte" role="status">{n ? <><b>{n} booster{n > 1 ? 's' : ''} prêt{n > 1 ? 's' : ''}</b><i>{plein ? `Réserve pleine (${RESERVE})` : <>Prochain dans <span className="chiffres">{duree(reste)}</span></>}</i></> : <><b>Prochain booster dans <span className="chiffres">{duree(reste)}</span></b></>}</span>
-          <span className="presentoir-eclats" title={`Tes doublons donnent des éclats. ${PRIX_DORE} éclats = un booster doré, avec une épique garantie.`}><b>{assez ? 'Booster doré prêt' : 'Booster doré'}</b><i className="chiffres">{Math.min(eclats, 9999)} / {PRIX_DORE} éclats</i></span>
+          <span className="presentoir-eclats" title={`Tes doublons donnent des éclats. ${PRIX_DORE} éclats = un booster doré, avec une épique garantie.`}><b>{offerts > 1 ? `${offerts} dorés offerts` : offerts ? 'Doré offert' : assez ? 'Booster doré prêt' : 'Booster doré'}</b><i className="chiffres">{offerts ? 'grâce à tes notes' : `${Math.min(eclats, 9999)} / ${PRIX_DORE} éclats`}</i></span>
         </div>
         {!plein && <span className="presentoir-jauge" style={{ '--p': 1 - reste / ATTENTE } as CSSProperties} aria-hidden="true" />}
       </div>
@@ -76,7 +117,7 @@ function Album({ cartes, album }: { cartes: Donnees[]; album: Map<string, Possed
   const changer = (c: Partial<Filtres>) => { filtres.changer({ ...f, ...c }); setMontrees(PAR_PAGE) }
   const q = simplifier(f.texte)
   const liste = useMemo(() => {
-    const l = cartes.filter((c) => (f.manquantes || album.has(c.cle)) && (!f.rarete || c.rarete === f.rarete) && (!f.genre || c.genre === f.genre) && (!q || simplifier(`${c.univers} ${album.has(c.cle) ? c.nom : ''}`).includes(q)))
+    const l = cartes.filter((c) => (f.manquantes || album.has(c.cle)) && (!f.rarete || c.rarete === f.rarete) && (!f.genre || c.genre === f.genre) && (!q || simplifier(`${c.univers} ${c.nom}`).includes(q)))
     const le = (c: Donnees) => album.get(c.cle)?.le ?? ''
     if (f.tri === 'recentes') return l.sort((a, b) => (le(a) < le(b) ? 1 : le(a) > le(b) ? -1 : b.rarete - a.rarete))
     if (f.tri === 'univers') return l.sort((a, b) => a.univers.localeCompare(b.univers, 'fr') || b.rarete - a.rarete || a.numero - b.numero)
@@ -110,14 +151,12 @@ function Album({ cartes, album }: { cartes: Donnees[]; album: Map<string, Possed
           <button className="puce" aria-pressed={f.manquantes} onClick={() => changer({ manquantes: !f.manquantes })}><span>Avec les manquantes</span></button>
         </div>
       </div>
-      {!liste.length ? <div className="rien"><p>Aucune carte ici pour l'instant.</p></div> : (
+      {!liste.length ? <div className="rien"><p>{q && !f.manquantes ? `T'as pas encore de carte «\u00a0${f.texte.trim()}\u00a0».` : "Aucune carte ici pour l'instant."}</p>{!f.manquantes && <button className="bouton" onClick={() => changer({ manquantes: true })}>Chercher dans les manquantes</button>}</div> : (
         <ul className="album-grille">
           {liste.slice(0, montrees).map((c) => {
-            const p = album.get(c.cle)
             return (
               <li key={c.cle} style={{ '--r': RARETES[c.rarete].couleur } as CSSProperties}>
-                {p ? <button onClick={() => setZoom(c)} onContextMenu={(e) => { e.preventDefault(); ouvrirMenu(e, [{ nom: 'Voir en grand', Icone: Maximize2, faire: () => setZoom(c) }, { nom: 'Changer l’image…', Icone: ImagePlus, faire: () => changerImageCarte(c) }], c.nom) }} aria-label={`${c.nom}, ${RARETES[c.rarete].nom.toLowerCase()}`}><CartePenchee force={12}><Carte c={c} /></CartePenchee>{p.n > 1 && <span className="album-nombre">×{p.n}</span>}{!p.vue && <span className="album-neuve" aria-label="nouvelle" />}</button>
-                  : <span className="album-manque" aria-label={`Il te manque une carte ${RARETES[c.rarete].nom.toLowerCase()} de ${c.univers}`}><span className="carte"><Verso /></span><span>{c.univers}</span></span>}
+                <CaseAlbum c={c} p={album.get(c.cle)} voir={() => setZoom(c)} menu={(e) => { e.preventDefault(); ouvrirMenu(e, [{ nom: 'Voir en grand', Icone: Maximize2, faire: () => setZoom(c) }, { nom: 'Changer l’image…', Icone: ImagePlus, faire: () => changerImageCarte(c) }], c.nom) }} />
               </li>
             )
           })}

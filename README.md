@@ -10,6 +10,11 @@ Tes films, séries, jeux, mangas et animés, rangés sur de belles étagères. A
 - **Une fiche complète** : résumé, personnages, acteurs et voix françaises, note, avis, progression, dates.
 - **Un catalogue à parcourir pour chaque type** : 12 000 films, 10 000 séries, 11 000 jeux, 4 800 mangas et 5 000 animés, avec genres, années, tri, recherche et ajout d'un clic.
 - **Des boosters** : un toutes les 3 minutes, 6 cartes parmi 1 800 (œuvres, personnages, objets, lieux), six raretés, un album, et des boosters dorés contre les doublons.
+- **Une vraie collec' de cartes** : 101 sets à compléter avec chacun sa carte ultime, des cartes à fabriquer contre des éclats, une vitrine pour exposer les plus belles.
+- **La collec' récompense** : un titre fini donne un booster, dix titres notés un doré. Un mini-jeu, « Plus ou moins », fait gagner des éclats.
+- **Ça devrait te plaire** : des idées du catalogue selon tes notes, avec la raison à chaque fois. Le calcul se fait sur l'appareil.
+- **Import Steam** (appli installée) : tous ses jeux et ses heures d'un coup, avec sa propre clé, qui reste sur l'appareil.
+- **Des images à partager** : top 5, carte ou vitrine, au format story.
 - **Chaque image se change** : celle d'un titre, d'une carte ou du catalogue.
 - **Des classiques à cocher** : 490 titres connus, pour remplir ses étagères en quelques clics.
 - **Un calendrier** de ce qui a été commencé et fini, avec les prochaines sorties.
@@ -29,7 +34,8 @@ Sur iPhone il n'y a pas de coque : la page tourne dans Safari, et la base est In
 | --- | --- |
 | `src/modele.ts` | à quoi ressemble un titre, et les règles (passer à l'épisode suivant…) |
 | `src/catalogues/donnees/` | les catalogues et les cartes : des noms, des numéros et des adresses d'images, aucune image |
-| `src/cartes/` | les boosters : tirage, cartes, ouverture, sons |
+| `src/cartes/` | les boosters : tirage, cartes, ouverture, sons, sets, vitrine, images à partager |
+| `src/catalogues/idees.ts` | « Ça devrait te plaire » |
 | `src/rangement.ts` | les étagères et la place de chaque livre |
 | `src/ecrans/` | un fichier par écran : Accueil, Bibliotheque, Fiche, Calendrier, Compte… |
 | `src/composants/` | les morceaux réutilisés : `Meuble`, `Objets` (la déco), menus, fenêtres… |
